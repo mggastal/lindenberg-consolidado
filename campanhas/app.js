@@ -36,7 +36,7 @@ const S = {
   f: Object.fromEntries(DIMS.map(d => [d[0], new Set()])),
   ordem: {}, abertos: new Set(), limite: {},
   nivel: 'cp', busca: '', minCamp: 1,
-  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'mes',
+  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo',
   linhas: 'cp', valor: 'pct', minDesc: 20, motivoTend: null,
 };
 const motCol = () => S.modo === 'grupo' ? 'gr' : 'mo';
@@ -388,7 +388,7 @@ function tGeral(el) {
     <div class="card"><h2>Cadastros das plataformas por ${b.tipo}</h2><div class="sub">O que Meta e Google contaram. Vai além da data da última listagem do Sigavi se o período alcançar.</div><div id="g5"></div></div>
     <div class="card"><h2>CPL das plataformas por ${b.tipo}</h2><div class="sub">Investimento ÷ cadastros de Meta e Google</div><div id="g6"></div></div>
     <div class="card"><h2>% de leads qualificados</h2><div class="sub">Qualificado, visita, proposta ou venda. Safras recentes ainda amadurecem.</div>
-      <div class="ctrl"><div class="seg">${[['mes', '12 meses, por mês'], ['periodo', 'No período do filtro']].map(([k, r]) => `<button data-qual="${k}" class="${S.qual === k ? 'on' : ''}">${r}</button>`).join('')}</div></div><div id="g7"></div></div>
+      <div class="ctrl"><div class="seg">${[['periodo', 'No período do filtro'], ['mes', '12 meses, por mês']].map(([k, r]) => `<button data-qual="${k}" class="${S.qual === k ? 'on' : ''}">${r}</button>`).join('')}</div></div><div id="g7"></div></div>
   </div>
   <div class="card"><h2>Por produto</h2><div class="sub">Clique no nome para detalhar</div><div id="tp"></div></div>`;
   const em = Array(b.n).fill(0), out = Array(b.n).fill(0), q = Array(b.n).fill(0);
