@@ -1,9 +1,11 @@
 // Cifra dos dados do dash de campanhas. Usa só o WebCrypto do Node (mesma API do navegador).
 //   node cripto.mjs senha                      cria chave.json (você digita a senha; ela não é gravada)
+//   node cripto.mjs janela                     o mesmo, numa caixa de diálogo do macOS
 //   node cripto.mjs cifrar dados.json saida    cifra com a chave pública (não precisa de senha)
 import { webcrypto as wc } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -31,6 +33,16 @@ function perguntar(rotulo) {
     };
     e.on('data', ler);
   });
+}
+
+/* Caixa nativa do macOS com o texto escondido. Cancelar encerra sem gravar nada. */
+function caixa(texto, { senha = true, botao = 'OK' } = {}) {
+  const t = texto.replace(/["\\]/g, '');
+  const campo = senha ? 'default answer "" with hidden answer ' : '';
+  try {
+    return execFileSync('osascript', ['-e', 'activate', '-e', `set r to display dialog "${t}" ${campo}with title "Dash de campanhas" buttons {"Cancelar", "${botao}"} default button "${botao}" cancel button "Cancelar" giving up after 540`,
+      '-e', 'if gave up of r then error number -128', '-e', senha ? 'return text returned of r' : 'return "ok"'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\n$/, '');
+  } catch (e) { console.log('Cancelado. Nada foi gravado.'); process.exit(1); }
 }
 
 export async function criarChave(senha, arquivo = CHAVE) {
@@ -66,6 +78,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     await criarChave(s1);
     console.log('Pronto: chave.json criado. Guarde a senha, ela não fica salva em lugar nenhum.');
+  } else if (cmd === 'janela') {
+    let aviso = '';
+    for (;;) {
+      const s1 = caixa(aviso + 'Digite a senha do dash de campanhas:');
+      if (s1.length < MIN) { aviso = `Use ao menos ${MIN} caracteres. `; continue; }
+      if (s1 !== caixa('Repita a senha:')) { aviso = 'As senhas não conferiram. '; continue; }
+      if (s1.length < FORTE) caixa('Senha curta: como o repositório é público, ela pode ser descoberta por tentativa por quem baixar os dados cifrados.', { senha: false, botao: 'Usar mesmo assim' });
+      await criarChave(s1);
+      break;
+    }
+    console.log('chave.json criado.');
   } else if (cmd === 'cifrar' && a && b) {
     await cifrar(a, b);
     console.log('cifrado:', b);
