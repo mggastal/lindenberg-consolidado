@@ -30,12 +30,13 @@ const mesFim = k => { const [a, m] = k.split('-').map(Number); return Math.round
 
 /* ---------- estado ---------- */
 const DIMS = [['emp', 'Produto'], ['ca', 'Canal'], ['cp', 'Campanha'], ['cj', 'Conjunto'], ['an', 'Anúncio'], ['pl', 'Plataforma'], ['ti', 'Tipo'], ['eq', 'Equipe'], ['co', 'Corretor'], ['mo', 'Motivo']];
-const ABAS = [['geral', 'Visão geral'], ['campanhas', 'Campanhas'], ['descartes', 'Descartes'], ['times', 'Produtos e equipes'], ['safra', 'Safra'], ['notas', 'Como ler']];
+const ABAS = [['geral', 'Visão geral'], ['alertas', 'Alertas'], ['campanhas', 'Campanhas'], ['descartes', 'Descartes'], ['times', 'Produtos e equipes'], ['safra', 'Safra'], ['notas', 'Como ler']];
 const S = {
   aba: 'geral', preset: '30d', ini: 0, fim: 0, comparar: true, modo: 'exato',
   f: Object.fromEntries(DIMS.map(d => [d[0], new Set()])),
   ordem: {}, abertos: new Set(), limite: {},
   nivel: 'cp', busca: '', minCamp: 1,
+  alNivel: 'cp', alTipo: 'todos', alMin: 15,
   linhas: 'cp', valor: 'pct', minDesc: 20, motivoTend: null,
 };
 const motCol = () => S.modo === 'grupo' ? 'gr' : 'mo';
@@ -297,6 +298,7 @@ function linhaMetricas(nome, ids, gasto, cadastros) {
     nome, ids, m, leads: m.n, inv: gasto, cad: cadastros,
     cpl: gasto ? div(gasto, m.n) : null, cplm: gasto ? div(gasto, cadastros) : null,
     novos: pct(m.novos, m.n), emAt: pct(m.emAt, m.n), tent: pct(m.tentando, m.n), nat: pct(m.naoAt, m.n),
+    cap: gasto ? div(gasto, ids.filter(i => !descartado(i)).length || null) : null,
     qual: m.qual, pq: pct(m.qual, m.n), cq: gasto && m.qual ? gasto / m.qual : null,
     vis: m.visitas, vendas: m.venda, pdesc: pct(m.desc, m.n),
     motId: t ? t[0] : null, motP: t ? pct(t[1], m.desc) : null,
@@ -311,6 +313,7 @@ function colunas(rotNome, op = {}) {
     { k: 'inv', r: 'Invest.', h: r => r.inv == null ? 'n/d' : brl(r.inv) },
     { k: 'cpl', r: 'Custo por lead', t: 'Investimento ÷ leads do Sigavi', h: r => brl(r.cpl) },
     { k: 'cplm', r: 'CPL Meta', t: 'Gasto Meta ÷ cadastros que o Meta contou', h: r => brl(r.cplm) },
+    { k: 'cap', r: 'Custo por aproveitado', t: 'Investimento ÷ leads não descartados (ou qualificados)', h: r => brl(r.cap) },
     { k: 'emAt', r: '% em atend.', h: r => fp(r.emAt), st: r => r.total || r.emAt == null ? '' : `background:rgba(42,120,214,${Math.min(r.emAt, 60) / 200})` },
     { k: 'tent', r: '% tentando contato', h: r => fp(r.tent) },
     { k: 'nat', r: '% não atendido', h: r => fp(r.nat) },
@@ -322,7 +325,7 @@ function colunas(rotNome, op = {}) {
     { k: 'pdesc', r: '% descart.', h: r => fp(r.pdesc) },
     { k: 'motP', r: 'Motivo nº 1', esq: true, cls: 'motivo', h: r => r.motId == null ? 'n/d' : `${esc(nomes[r.motId])} <b>${fp(r.motP)}</b>` },
   ];
-  return op.semInvest ? c.filter(x => !['inv', 'cpl', 'cplm', 'cq'].includes(x.k)) : c;
+  return op.semInvest ? c.filter(x => !['inv', 'cpl', 'cplm', 'cap', 'cq'].includes(x.k)) : c;
 }
 
 const DET = [];
@@ -528,6 +531,7 @@ function tNotas(el) {
   <p><b>Investimento Meta</b>: aba "Campanhas Dados", diário, por anúncio. O produto sai do nome da campanha. A campanha "[LV] [JOTA]" (Institucional no Histórico) fica em Jota Residencial, onde os leads dela entram.</p>
   <p><b>Investimento Google</b>: ${G.diario ? 'aba diária por campanha.' : 'aba "Google ADS", mensal por conta. Em recortes que cortam um mês, o valor é rateado por dia e aparece com ≈. Nesta aba a conta Jota não separa Studios de Residencial (tudo em Jota Residencial).'} O Google não se liga a uma campanha específica do CRM, então entra só por produto, canal e total.</p>
   <p><b>Custo por lead</b>: investimento ÷ leads do Sigavi. <b>CPL Meta</b>: gasto Meta ÷ cadastros que o próprio Meta contou.</p>
+  <p><b>Alertas</b>: Descarte acima do normal exige pelo menos 8 pontos acima do esperado e diferença que não pareça acaso. Escalar: com verba nos últimos 7 dias, R$ 1.000 ou mais no período, 8+ aproveitados, custo por aproveitado 25% abaixo da referência e descarte não pior que o esperado. Caro: R$ 2.000+ e custo 40% acima. Motivo concentrado: o dobro do resto do produto. As sugestões são ponto de partida, não diagnóstico.</p>
   <p><b>Sem investimento (n/d)</b>: filtros por equipe, corretor, tipo, motivo ou plataforma, porque o gasto não existe nesses cortes.</p>
   <p>Nenhum nome, telefone ou e-mail de lead é publicado neste painel.</p></div></div>`;
 }
@@ -615,7 +619,7 @@ function desenhar() {
   el.style.display = 'contents';
   const tela = $('#tela'), y = scrollY;
   tela.replaceChildren(el);
-  ({ geral: tGeral, campanhas: tCampanhas, descartes: tDescartes, times: tTimes, safra: tSafra, notas: tNotas })[S.aba](el);
+  ({ alertas: tAlertas, geral: tGeral, campanhas: tCampanhas, descartes: tDescartes, times: tTimes, safra: tSafra, notas: tNotas })[S.aba](el);
   scrollTo(0, y);
 }
 
