@@ -171,7 +171,7 @@ function barras(el, rot, series, op = {}) {
   const tot = rot.map((_, i) => series.reduce((s, x) => s + (x.v[i] || 0), 0));
   const max = Math.max(...tot, 1), passo = W / n, bw = Math.min(passo * .72, 46);
   const y = v => (v / max) * (base - topo);
-  const fmt = op.fmt || int;
+  const fmt = v => String((op.fmt || int)(v));
   const larg = Math.max(...tot.map(v => fmt(v).length)) * 6.2 + 4;
   const salto = Math.max(1, Math.ceil(larg / passo)), saltoR = Math.max(1, Math.ceil(38 / passo));
   let s = '';
@@ -197,7 +197,7 @@ function linha(el, rot, v, op = {}) {
   const W = Math.max(el.clientWidth, 300), H = op.h || 170, topo = 20, base = H - 20;
   const n = rot.length, vals = v.filter(x => x != null && isFinite(x));
   if (!vals.length) { el.innerHTML = '<div class="vazio">Sem dados no período.</div>'; return; }
-  const max = Math.max(...vals, 1) * 1.08, passo = W / n, fmt = op.fmt || int;
+  const max = Math.max(...vals, 1) * 1.08, passo = W / n, fmt = v => String((op.fmt || int)(v));
   const px = i => i * passo + passo / 2, py = x => base - (x / max) * (base - topo);
   const larg = Math.max(...vals.map(x => fmt(x).length)) * 6.2 + 8;
   const salto = Math.max(1, Math.ceil(larg / passo)), saltoR = Math.max(1, Math.ceil(38 / passo));
