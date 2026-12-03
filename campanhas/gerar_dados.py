@@ -279,7 +279,8 @@ def montar(caminho):
         cont = destino.get(cp)
         if cont:
             emp, q = max(cont.items(), key=lambda x: x[1])
-            if q >= sum(cont.values()) / 2:
+            # com menos de 5 leads não dá para concluir o destino: fica a regra pelo nome
+            if q >= 5 and q >= sum(cont.values()) / 2:
                 meta['emp'][i] = emp
 
     n = len(L['d'])
