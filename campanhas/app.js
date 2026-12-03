@@ -128,10 +128,10 @@ function googleLinhas(ini, fim) {
 function invest(ini, fim) {
   const r = regraInvest();
   if (!r.meta && !r.google) return { total: null, meta: null, google: null, ld: null, est: false, motivo: r.motivo };
-  let meta = 0, ld = 0, google = 0, est = false;
+  let meta = 0, ld = 0, google = 0, gcv = 0, est = false;
   for (const i of metaLinhas(ini, fim)) { meta += M.sp[i]; ld += M.ld[i]; }
-  for (const g of googleLinhas(ini, fim)) { google += g[2]; if (g[4]) est = true; }
-  return { total: meta + google, meta: r.meta ? meta : null, google: r.google ? google : null, ld: r.meta ? ld : null, est, soMeta: !r.google, motivo: r.motivo };
+  for (const g of googleLinhas(ini, fim)) { google += g[2]; gcv += g[3]; if (g[4]) est = true; }
+  return { total: meta + google, meta: r.meta ? meta : null, google: r.google ? google : null, ld: r.meta ? ld : null, gld: r.google && G.diario && G.temConversoes ? gcv : null, est, soMeta: !r.google, motivo: r.motivo };
 }
 
 /* ---------- tabelas ordenáveis ---------- */
@@ -260,6 +260,7 @@ function kpis() {
   ${kpi('Investimento', aprox + brl(v.total), v.total == null ? '' : v.soMeta ? 'só Meta' : `Meta ${brlK(v.meta)} · Google ${aprox}${brlK(v.google)}`, d(v.total, q?.total, 0))}
   ${kpi('Custo por lead', aprox + brl(div(v.total, m.n)), 'investimento ÷ leads Sigavi', d(div(v.total, m.n), q && div(q.total, p.n), -1))}
   ${kpi('CPL Meta', brl(div(v.meta, v.ld)), v.ld == null ? '' : int(v.ld) + ' cadastros Meta', d(div(v.meta, v.ld), q && div(q.meta, q.ld), -1))}
+  ${kpi('CPL Google', brl(div(v.google, v.gld)), v.gld == null ? '' : int(v.gld) + ' conversões Google', d(div(v.google, v.gld), q && div(q.google, q.gld), -1))}
   ${kpi('Custo por qualificado', aprox + brl(div(v.total, m.qual)), '', d(div(v.total, m.qual), q && div(q.total, p.qual), -1))}
   </div>`;
 }
@@ -384,6 +385,8 @@ function tGeral(el) {
     <div class="card"><h2>% ainda em atendimento por ${b.tipo}</h2><div class="sub">Safras recentes tendem a ter mais leads abertos</div><div id="g2"></div></div>
     <div class="card"><h2>Investimento por ${b.tipo}</h2><div class="sub" id="s3"></div><div id="g3"></div></div>
     <div class="card"><h2>Custo por lead por ${b.tipo}</h2><div class="sub">Investimento ÷ leads do Sigavi</div><div id="g4"></div></div>
+    <div class="card"><h2>Cadastros das plataformas por ${b.tipo}</h2><div class="sub">O que Meta e Google contaram. Vai além da data da última listagem do Sigavi se o período alcançar.</div><div id="g5"></div></div>
+    <div class="card"><h2>CPL das plataformas por ${b.tipo}</h2><div class="sub">Investimento ÷ cadastros de Meta e Google</div><div id="g6"></div></div>
   </div>
   <div class="card"><h2>Por produto</h2><div class="sub">Clique no nome para detalhar</div><div id="tp"></div></div>`;
   const em = Array(b.n).fill(0), out = Array(b.n).fill(0), q = Array(b.n).fill(0);
@@ -396,12 +399,17 @@ function tGeral(el) {
   for (const i of metaLinhas(S.ini, fimInv)) vm[b.de(M.d[i])] += M.sp[i];
   const gl = googleLinhas(S.ini, fimInv);
   for (const g of gl) vg[b.de(g[0])] += g[2];
-  if (!r.meta && !r.google) { $('#g3').innerHTML = $('#g4').innerHTML = `<div class="vazio">${r.motivo}</div>`; }
+  const cm = Array(b.n).fill(0), cg = Array(b.n).fill(0), temG = r.google && G.diario && G.temConversoes;
+  for (const i of metaLinhas(S.ini, fimInv)) cm[b.de(M.d[i])] += M.ld[i];
+  if (temG) for (const g of gl) cg[b.de(g[0])] += g[3];
+  if (!r.meta && !r.google) { ['#g3', '#g4', '#g5', '#g6'].forEach(x => $(x).innerHTML = `<div class="vazio">${r.motivo}</div>`); }
   else {
     const est = !G.diario && r.google && b.tipo !== 'mês';
     $('#s3').textContent = !r.google ? 'Só Meta neste recorte' : est ? 'Meta é diário. Google ainda é mensal: o valor por ' + b.tipo + ' é rateio estimado.' : 'Meta + Google';
     barras($('#g3'), b.rot, [{ nome: 'Meta', c: COR.meta, v: vm }, ...(r.google ? [{ nome: est ? 'Google (estimado)' : 'Google', c: COR.google, claro: true, v: vg }] : [])], { fmt: brlK, fmtDica: brl, h: 230 });
     linha($('#g4'), b.rot, vm.map((v, i) => em[i] + out[i] ? (v + vg[i]) / (em[i] + out[i]) : null), { fmt: v => 'R$ ' + Math.round(v), nome: 'Custo por lead' });
+    barras($('#g5'), b.rot, [{ nome: 'Meta', c: COR.meta, v: cm }, ...(temG ? [{ nome: 'Google', c: COR.google, claro: true, v: cg }] : [])], { h: 220 });
+    linha($('#g6'), b.rot, vm.map((v, i) => cm[i] + cg[i] ? (v + (temG ? vg[i] : 0)) / (cm[i] + cg[i]) : null), { fmt: v => 'R$ ' + Math.round(v), nome: 'CPL das plataformas' });
   }
   $('#tp').innerHTML = tabelaDim('prod', 'emp', ids);
 }
