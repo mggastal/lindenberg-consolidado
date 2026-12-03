@@ -1,5 +1,6 @@
 'use strict';
 const DADOS_URL = 'https://raw.githubusercontent.com/mggastal/lindenberg-consolidado/campanhas-data/dados.enc.json';
+const COR = { meta: '#1877F2', google: '#E69500', atend: '#1a8a5a' };
 const QUALIF = ['Qualificado', 'Visita Agendada', 'Visita Realizada', 'Proposta', 'Venda'];
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -384,8 +385,8 @@ function tGeral(el) {
   <div class="card"><h2>Por produto</h2><div class="sub">Clique no nome para detalhar</div><div id="tp"></div></div>`;
   const em = Array(b.n).fill(0), out = Array(b.n).fill(0), q = Array(b.n).fill(0);
   for (const i of ids) { const k = b.de(L.d[i]); (L.at[i] === ID.fin ? out : em)[k]++; if (idQual.has(L.st[i])) q[k]++; }
-  barras($('#g1'), b.rot, [{ nome: 'Em atendimento', c: '#2a78d6', v: em }, { nome: 'Finalizados', c: '#D5CCCA', v: out, claro: true }], { extra: i => 'Qualificados: ' + q[i] });
-  linha($('#g2'), b.rot, em.map((v, i) => pct(v, v + out[i])), { fmt: v => Math.round(v) + '%', c: '#2a78d6', nome: 'Em atendimento' });
+  barras($('#g1'), b.rot, [{ nome: 'Em atendimento', c: COR.atend, v: em }, { nome: 'Finalizados', c: '#D5CCCA', v: out, claro: true }], { extra: i => 'Qualificados: ' + q[i] });
+  linha($('#g2'), b.rot, em.map((v, i) => pct(v, v + out[i])), { fmt: v => Math.round(v) + '%', c: COR.atend, nome: 'Em atendimento' });
   const r = regraInvest();
   const vm = Array(b.n).fill(0), vg = Array(b.n).fill(0);
   const fimInv = Math.min(S.fim, maxSpend);
@@ -396,7 +397,7 @@ function tGeral(el) {
   else {
     const est = !G.diario && r.google && b.tipo !== 'mês';
     $('#s3').textContent = !r.google ? 'Só Meta neste recorte' : est ? 'Meta é diário. Google ainda é mensal: o valor por ' + b.tipo + ' é rateio estimado.' : 'Meta + Google';
-    barras($('#g3'), b.rot, [{ nome: 'Meta', c: '#C8102E', v: vm }, ...(r.google ? [{ nome: est ? 'Google (estimado)' : 'Google', c: '#2a78d6', v: vg }] : [])], { fmt: brlK, fmtDica: brl, h: 230 });
+    barras($('#g3'), b.rot, [{ nome: 'Meta', c: COR.meta, v: vm }, ...(r.google ? [{ nome: est ? 'Google (estimado)' : 'Google', c: COR.google, claro: true, v: vg }] : [])], { fmt: brlK, fmtDica: brl, h: 230 });
     linha($('#g4'), b.rot, vm.map((v, i) => em[i] + out[i] ? (v + vg[i]) / (em[i] + out[i]) : null), { fmt: v => 'R$ ' + Math.round(v), nome: 'Custo por lead' });
   }
   $('#tp').innerHTML = tabelaDim('prod', 'emp', ids);
