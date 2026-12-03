@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Lindenberg · Campanhas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="porta" hidden>
+  <form id="fsenha">
+    <img src="../logo-lindenberg.svg" alt="Lindenberg">
+    <h1>Campanhas</h1>
+    <p>Painel restrito. Digite a senha para abrir.</p>
+    <input id="senha" type="password" autocomplete="current-password" placeholder="Senha" required>
+    <label><input type="checkbox" id="lembrar" checked> Lembrar neste computador</label>
+    <button>Entrar</button>
+    <div id="erro"></div>
+  </form>
+</div>
+<div id="carregando">Carregando dados…</div>
+<div id="app" hidden>
+  <header>
+    <img src="../logo-lindenberg.svg" alt="Lindenberg">
+    <div class="tit"><b>Campanhas</b><span id="frescor"></span></div>
+    <nav id="abas"></nav>
+    <button id="sair" hidden>Sair</button>
+  </header>
+  <div id="barra">
+    <div class="linha">
+      <select id="preset"></select>
+      <input type="date" id="ini"><span class="ate">até</span><input type="date" id="fim">
+      <label class="chk"><input type="checkbox" id="comparar" checked> Comparar com período anterior</label>
+      <div id="filtros"></div>
+      <div class="seg" id="modo"><button data-m="exato">Motivos exatos</button><button data-m="grupo">Agrupados</button></div>
+    </div>
+    <div id="chips"></div>
+    <div id="aviso"></div>
+  </div>
+  <main id="tela"></main>
+</div>
+<div id="gaveta" hidden><div class="fundo"></div><aside></aside></div>
+<div id="pop" hidden></div>
+<div id="dica" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+name: Dash de campanhas (diario)
+
+# Independente do Revenue Board: so le a planilha Leadform e publica os dados
+# cifrados na branch campanhas-data (sempre um unico commit, sem historico).
+on:
+  schedule:
+    - cron: '0 11 * * *'   # 08:00 de Brasilia
+    - cron: '0 20 * * *'   # 17:00 de Brasilia
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'campanhas/gerar_dados.py'
+      - 'campanhas/cripto.mjs'
+      - 'campanhas/chave.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: campanhas
+  cancel-in-progress: true
+
+jobs:
+  dados:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Gerar e cifrar os dados
+        run: |
+          test -f campanhas/chave.json || { echo "::notice::Sem chave.json: defina a senha antes."; exit 0; }
+          pip install --quiet openpyxl
+          mkdir -p "$RUNNER_TEMP/pub"
+          python campanhas/gerar_dados.py --saida "$RUNNER_TEMP/dados.json"
+          node campanhas/cripto.mjs cifrar "$RUNNER_TEMP/dados.json" "$RUNNER_TEMP/pub/dados.enc.json"
+
+      - name: Publicar na branch de dados
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          test -f "$RUNNER_TEMP/pub/dados.enc.json" || exit 0
+          cd "$RUNNER_TEMP/pub"
+          git init -q -b campanhas-data
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dados.enc.json
+          git commit -q -m "dados: $(TZ='America/Sao_Paulo' date +'%d/%m/%Y %H:%M')"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" campanhas-data
