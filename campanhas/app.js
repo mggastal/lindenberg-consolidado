@@ -718,7 +718,7 @@ async function decifrar(pacote, priv) {
       const r = await fetch('dados_local.json', { cache: 'no-store' });
       if (r.ok) return iniciar(await r.json());
     }
-    const rk = await fetch('chave.json', { cache: 'no-store' });
+    const rk = await fetch('chave.json?t=' + Date.now(), { cache: 'no-store' });
     if (!rk.ok) throw new Error('A senha deste painel ainda não foi definida.');
     const chave = await rk.json();
     const rd = await fetch((local ? 'dados_local.enc.json' : DADOS_URL) + '?t=' + Math.floor(Date.now() / 6e5), { cache: 'no-store' });
