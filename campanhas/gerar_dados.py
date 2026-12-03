@@ -183,6 +183,9 @@ def dia_formulario(v):
     m = re.match(r'^(\d{4})-(\d\d)-(\d\d)', s)
     try:
         if m:
+            hora = re.match(r'^\d{4}-\d\d-\d\dT(\d\d):(\d\d)', s)
+            if hora:  # carimbo em UTC: converte para o horário de Brasília
+                return (dt.datetime(int(m[1]), int(m[2]), int(m[3]), int(hora[1]), int(hora[2])) - dt.timedelta(hours=3)).date()
             return dt.date(int(m[1]), int(m[2]), int(m[3]))
         m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{2,4})', s)
         if m:
