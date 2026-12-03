@@ -268,6 +268,20 @@ def montar(caminho):
         L['gr'].append(D['gr'](GRUPOS.get(motivo, 'Outros') if motivo else '(em aberto)'))
         L['fl'].append((1 if flag('Visita') else 0) | (2 if flag('Proposta') else 0) | (4 if flag('Venda') else 0))
 
+    # Campanhas da conta Lindenberg Vendas ("[LV]" no nome): o produto é aquele em que os leads
+    # delas caem no CRM (é assim que Duarte Jota e Duarte Ibirapuera recebem o investimento).
+    destino = {}
+    for cp, emp in zip(L['cp'], L['emp']):
+        if '[LV]' in D['cp'].vals[cp].upper():
+            cont = destino.setdefault(cp, {})
+            cont[emp] = cont.get(emp, 0) + 1
+    for i, cp in enumerate(meta['cp']):
+        cont = destino.get(cp)
+        if cont:
+            emp, q = max(cont.items(), key=lambda x: x[1])
+            if q >= sum(cont.values()) / 2:
+                meta['emp'][i] = emp
+
     n = len(L['d'])
     if n < 5000 or len(meta['d']) < 1000:
         sys.exit(f'Planilha incompleta ({n} leads, {len(meta["d"])} linhas de Meta): não gerei nada.')
