@@ -36,7 +36,7 @@ const S = {
   f: Object.fromEntries(DIMS.map(d => [d[0], new Set()])),
   ordem: {}, abertos: new Set(), limite: {},
   nivel: 'cp', busca: '', minCamp: 1,
-  alNivel: 'cp', alTipo: 'todos', alMin: 15,
+  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'mes',
   linhas: 'cp', valor: 'pct', minDesc: 20, motivoTend: null,
 };
 const motCol = () => S.modo === 'grupo' ? 'gr' : 'mo';
@@ -378,7 +378,7 @@ function tCampanhas(el) {
 
 function tGeral(el) {
   const ids = leads(S.ini, S.fim), m = agg(ids), b = baldes(S.ini, S.fim);
-  el.innerHTML = kpis() + `<div class="grid2">
+  el.innerHTML = kpis() + `<div class="grid3">
     <div class="card"><h2>Funil</h2><div class="sub">Mesmas regras do Looker: qualificado = situação Qualificado, Visita, Proposta ou Venda.</div>${funil(m)}</div>
     <div class="card"><h2>Motivos de descarte</h2><div class="sub">% sobre os ${int(m.desc)} leads descartados. Clique para filtrar.</div>${listaMotivos(m, { n: 10 })}</div>
     <div class="card"><h2>Leads por ${b.tipo}</h2><div class="sub">Pela data de entrada no Sigavi</div><div id="g1"></div></div>
@@ -387,6 +387,8 @@ function tGeral(el) {
     <div class="card"><h2>Custo por lead por ${b.tipo}</h2><div class="sub">Investimento ÷ leads do Sigavi</div><div id="g4"></div></div>
     <div class="card"><h2>Cadastros das plataformas por ${b.tipo}</h2><div class="sub">O que Meta e Google contaram. Vai além da data da última listagem do Sigavi se o período alcançar.</div><div id="g5"></div></div>
     <div class="card"><h2>CPL das plataformas por ${b.tipo}</h2><div class="sub">Investimento ÷ cadastros de Meta e Google</div><div id="g6"></div></div>
+    <div class="card"><h2>% de leads qualificados</h2><div class="sub">Qualificado, visita, proposta ou venda. Safras recentes ainda amadurecem.</div>
+      <div class="ctrl"><div class="seg">${[['mes', '12 meses, por mês'], ['periodo', 'No período do filtro']].map(([k, r]) => `<button data-qual="${k}" class="${S.qual === k ? 'on' : ''}">${r}</button>`).join('')}</div></div><div id="g7"></div></div>
   </div>
   <div class="card"><h2>Por produto</h2><div class="sub">Clique no nome para detalhar</div><div id="tp"></div></div>`;
   const em = Array(b.n).fill(0), out = Array(b.n).fill(0), q = Array(b.n).fill(0);
@@ -411,6 +413,12 @@ function tGeral(el) {
     barras($('#g5'), b.rot, [{ nome: 'Meta', c: COR.meta, v: cm }, ...(temG ? [{ nome: 'Google', c: COR.google, claro: true, v: cg }] : [])], { h: 220 });
     linha($('#g6'), b.rot, vm.map((v, i) => cm[i] + cg[i] ? (v + (temG ? vg[i] : 0)) / (cm[i] + cg[i]) : null), { fmt: v => 'R$ ' + Math.round(v), nome: 'CPL das plataformas' });
   }
+  const porMes = S.qual === 'mes', bq = porMes ? baldes(Math.max(minLead, mesIni(mesKey(maxLead)) - 335), maxLead) : b;
+  const ni = porMes ? Math.max(minLead, mesIni(mesKey(maxLead)) - 335) : S.ini;
+  const tl = Array(bq.n).fill(0), tq = Array(bq.n).fill(0);
+  for (const i of porMes ? leads(ni, maxLead) : ids) { const k = bq.de(L.d[i]); tl[k]++; if (idQual.has(L.st[i])) tq[k]++; }
+  linha($('#g7'), bq.rot, tl.map((n, i) => pct(tq[i], n)), { fmt: v => nf1.format(v) + '%', c: COR.atend, nome: 'Qualificados', h: 190, extra: i => `${int(tq[i])} de ${int(tl[i])} leads` });
+  el.querySelectorAll('[data-qual]').forEach(x => x.onclick = () => { S.qual = x.dataset.qual; desenhar(); });
   $('#tp').innerHTML = tabelaDim('prod', 'emp', ids);
 }
 

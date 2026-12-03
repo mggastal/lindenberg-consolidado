@@ -50,6 +50,9 @@ main{padding:18px 22px 60px;max-width:1700px;margin:0 auto;display:flex;flex-dir
 .delta{font-size:12px;font-weight:700}
 .bom{color:#1a7a43}.ruim{color:var(--red)}.neutro{color:var(--mut)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:1250px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3>:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-width:760px){.grid3{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 16px;min-width:0}
 .card h2{font-size:14.5px;margin-bottom:2px}
 .card .sub{color:var(--mut);font-size:12px;margin-bottom:10px}
@@ -86,7 +89,7 @@ td.motivo{white-space:normal;min-width:130px;max-width:210px;font-size:11.5px;li
 .mais{margin-top:9px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 14px;font-size:12.5px}
 .vazio{color:var(--mut);padding:26px;text-align:center}
 .barras{display:flex;flex-direction:column;gap:5px}
-.bl{display:grid;grid-template-columns:minmax(120px,250px) 1fr 92px;gap:9px;align-items:center;font-size:12.5px;cursor:pointer;border:0;background:none;text-align:left;width:100%}
+.bl{display:grid;grid-template-columns:minmax(100px,220px) minmax(40px,1fr) 86px;gap:9px;align-items:center;font-size:12.5px;cursor:pointer;border:0;background:none;text-align:left;width:100%}
 .bl span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bl .tr{height:15px;position:relative}
 .bl .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--red);border-radius:0 4px 4px 0}
@@ -95,7 +98,7 @@ td.motivo{white-space:normal;min-width:130px;max-width:210px;font-size:11.5px;li
 .bl em small{font-weight:400;color:var(--mut)}
 .bl:hover span:first-child{color:var(--red)}
 .funil{display:flex;flex-direction:column;gap:7px}
-.funil div{display:grid;grid-template-columns:120px 1fr 130px;gap:10px;align-items:center;font-size:12.5px}
+.funil div{display:grid;grid-template-columns:minmax(80px,115px) 1fr minmax(90px,130px);gap:10px;align-items:center;font-size:12.5px}
 .funil i{display:block;height:26px;border-radius:0 5px 5px 0;background:var(--red);min-width:3px}
 .funil b{font-size:15px}
 #gaveta .fundo{position:fixed;inset:0;background:rgba(26,18,16,.4);z-index:40}
