@@ -210,6 +210,30 @@ def ler_formularios(wb):
     return forms
 
 
+def produto_formulario(campanha):
+    """Empreendimento de um formulário, pelo nome da campanha (inclui as [LV] com destino próprio).
+    As mesmas regras estão na aba "Leads_idx" da planilha."""
+    c = campanha.upper()
+    if '[LV]' in c:
+        if 'IBIRAPUERA' in c:
+            return 'Duarte Ibirapuera'
+        if 'JOTA' in c and 'JUL 2026' in c:
+            return 'Duarte Jota'
+        if 'PRONTOS' in c:
+            return 'Groenlandia'
+    return produto_campanha(campanha)
+
+
+def formulario_da_fac(meus, d, produto):
+    """O formulário que gerou a FAC: o último do MESMO empreendimento nos 2 dias anteriores;
+    se não houver, o último de qualquer empreendimento até a data (1 dia de folga)."""
+    antes = [x for x in meus if x[0] <= d + dt.timedelta(days=1)]
+    if not antes:
+        return None
+    mesmo = [x for x in antes if (d - x[0]).days <= 2 and produto_formulario(x[2]) == produto]
+    return max(mesmo or antes, key=lambda x: (x[0], x[1]))
+
+
 def montar(caminho):
     wb = openpyxl.load_workbook(caminho, read_only=True, data_only=True)
     D = {k: Dim() for k in ('emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'gc')}
@@ -289,13 +313,13 @@ def montar(caminho):
         camp = g(r, 'Campanha no Meta') or g(r, 'Campanha')
         midia, plat = g(r, 'Midia'), g(r, 'Plataforma Meta')
         conjunto, anuncio = g(r, 'Conjunto de Anúncios Meta'), g(r, 'Anúncio Meta')
-        # A planilha atribui pelo PRIMEIRO formulário do e-mail. Aqui vale o último
-        # formulário preenchido até a data da FAC (1 dia de folga por causa do fuso).
+        # A planilha (AB:AE) atribui pelo PRIMEIRO formulário do e-mail. Aqui vale a regra
+        # de formulario_da_fac (a mesma das colunas "Última Origem").
         meus = formularios.get(g(r, 'Contato').lower())
         if meus:
-            antes = [x for x in meus if x[0] <= d + dt.timedelta(days=1)]
-            if antes:
-                _, _, nova, conjunto, anuncio, plat = max(antes, key=lambda x: (x[0], x[1]))
+            escolhido = formulario_da_fac(meus, d, PRODUTOS.get(emp.upper(), ''))
+            if escolhido:
+                _, _, nova, conjunto, anuncio, plat = escolhido
                 atrib['formulario'] += 1
                 atrib['mudou'] += nova.upper() != camp.upper()
                 camp = nova
