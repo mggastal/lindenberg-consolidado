@@ -173,6 +173,40 @@ def achar(cab, *termos):
     return None
 
 
+def dia_formulario(v):
+    """Data da aba "Leads", que mistura formatos: ISO, texto americano (9/27/26) e células
+    que a planilha leu como dia/mês quando o dia era até 12 (9/12 virou 9 de dezembro)."""
+    if isinstance(v, dt.datetime):
+        d = v.date()
+        return d.replace(month=d.day, day=d.month) if d.day <= 12 else d
+    s = txt(v)
+    m = re.match(r'^(\d{4})-(\d\d)-(\d\d)', s)
+    try:
+        if m:
+            return dt.date(int(m[1]), int(m[2]), int(m[3]))
+        m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{2,4})', s)
+        if m:
+            ano = int(m[3]) + (2000 if int(m[3]) < 100 else 0)
+            return dt.date(ano, int(m[1]), int(m[2]))
+    except ValueError:
+        pass
+    return None
+
+
+def ler_formularios(wb):
+    """E-mail -> formulários do Meta (data, ordem, campanha, conjunto, anúncio, plataforma).
+    Só é usado aqui na geração: nenhum e-mail vai para o arquivo publicado."""
+    cab, col, it = ler(wb, 'Leads')
+    forms = {}
+    for n, r in enumerate(it):
+        email = txt(r[col['Email']]).lower()
+        d = dia_formulario(r[col['Data Created']])
+        if email and d:
+            forms.setdefault(email, []).append(
+                (d, n, txt(r[col['Campaign Name']]), txt(r[col['Adset Name']]), txt(r[col['Ad Name']]), txt(r[col['Plataform']])))
+    return forms
+
+
 def montar(caminho):
     wb = openpyxl.load_workbook(caminho, read_only=True, data_only=True)
     D = {k: Dim() for k in ('emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'gc')}
@@ -231,6 +265,8 @@ def montar(caminho):
     google['temConversoes'] = i_conv is not None
 
     # ---------- Leads do Sigavi (sem dados pessoais) ----------
+    formularios = ler_formularios(wb)
+    atrib = {'formulario': 0, 'mudou': 0, 'anterior': 0}
     cab, col, it = ler(wb, 'Sigavi Relatório')
     campos = ('d', 'emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'fl')
     L = {n: [] for n in campos}
@@ -249,6 +285,22 @@ def montar(caminho):
             continue
         camp = g(r, 'Campanha no Meta') or g(r, 'Campanha')
         midia, plat = g(r, 'Midia'), g(r, 'Plataforma Meta')
+        conjunto, anuncio = g(r, 'Conjunto de Anúncios Meta'), g(r, 'Anúncio Meta')
+        # A planilha atribui pelo PRIMEIRO formulário do e-mail. Aqui vale o último
+        # formulário preenchido até a data da FAC (1 dia de folga por causa do fuso).
+        meus = formularios.get(g(r, 'Contato').lower())
+        if meus:
+            antes = [x for x in meus if x[0] <= d + dt.timedelta(days=1)]
+            if antes:
+                _, _, nova, conjunto, anuncio, plat = max(antes, key=lambda x: (x[0], x[1]))
+                atrib['formulario'] += 1
+                atrib['mudou'] += nova.upper() != camp.upper()
+                camp = nova
+            else:
+                # todos os formulários são posteriores à FAC: não foram eles que a geraram
+                camp = conjunto = anuncio = g(r, 'Campanha') or '(vazio)'
+                plat = 'Site'
+                atrib['anterior'] += 1
         motivo = g(r, 'Motivo Finalização')
         flag = lambda n: g(r, n).upper() in ('VERDADEIRO', 'TRUE')
         L['d'].append(idx(d))
@@ -256,8 +308,8 @@ def montar(caminho):
         L['mi'].append(D['mi'](midia))
         L['ca'].append(D['ca'](canal_lead(camp, midia, plat, campanhas_meta)))
         L['cp'].append(D['cp'](camp))
-        L['cj'].append(D['cj'](g(r, 'Conjunto de Anúncios Meta')))
-        L['an'].append(D['an'](g(r, 'Anúncio Meta')))
+        L['cj'].append(D['cj'](conjunto))
+        L['an'].append(D['an'](anuncio))
         L['pl'].append(D['pl'](plataformas.get(plat.lower(), plat or '(vazio)')))
         L['ti'].append(D['ti'](g(r, 'Tipo')))
         L['eq'].append(D['eq'](g(r, 'Equipe') or '(sem equipe)'))
@@ -288,6 +340,8 @@ def montar(caminho):
         sys.exit(f'Planilha incompleta ({n} leads, {len(meta["d"])} linhas de Meta): não gerei nada.')
 
     agora = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3)))
+    print(f"atribuição: {atrib['formulario']} FACs ligadas a formulário | {atrib['mudou']} mudaram em relação à planilha | "
+          f"{atrib['anterior']} anteriores a qualquer formulário")
     return {
         'gerado': agora.strftime('%d/%m/%Y %H:%M'),
         'base': BASE.isoformat(),

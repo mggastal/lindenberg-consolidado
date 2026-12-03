@@ -542,6 +542,7 @@ function tSafra(el) {
 function tNotas(el) {
   el.innerHTML = `<div class="card"><h2>Como ler este painel</h2><div class="notas">
   <p><b>Leads Sigavi</b>: cada linha da aba "Sigavi Relatório", pela data de entrada. Vai até ${br(maxLead)} e só anda quando a aba é atualizada.</p>
+  <p><b>Campanha de cada lead</b>: o último formulário do Meta preenchido por aquele e-mail até a data da FAC. A coluna "Campanha no Meta" da planilha (e o Looker) usa o primeiro, de qualquer data, por isso os números por campanha podem diferir.</p>
   <p><b>Qualificado</b>: situação Qualificado, Visita Agendada, Visita Realizada, Proposta ou Venda (igual ao Looker). <b>Visitas</b>: as mesmas, sem "Qualificado".</p>
   <p><b>Em atendimento</b> e <b>descartado</b>: campo Atendimento e Motivo Finalização. O % de cada motivo é sobre os descartados.</p>
   <p><b>Investimento Meta</b>: aba "Campanhas Dados", diário, por anúncio. O produto sai do nome da campanha. Nas campanhas [LV] (conta Lindenberg Vendas, "Institucional" no Histórico) vale o produto em que os leads delas entram no CRM, como Duarte Jota e Duarte Ibirapuera.</p>
