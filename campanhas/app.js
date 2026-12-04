@@ -876,7 +876,7 @@ async function decifrar(pacote, priv) {
       try { priv = await abrirSenha(chave, $('#senha').value); } catch (e) { $('#erro').textContent = 'Senha incorreta.'; return; }
       try {
         const dados = await decifrar(pacote, priv);
-        if ($('#lembrar').checked) try { await cofre('readwrite', s => s.put(priv, 'priv')); } catch (e) { /* navegação privada */ }
+        if ($('#lembrar').checked) try { await cofre('readwrite', s => s.put(priv, 'priv')); await navigator.storage?.persist?.(); } catch (e) { /* navegação privada */ }
         entrar(dados);
       } catch (e) { $('#erro').textContent = 'Não consegui abrir os dados. Tente de novo mais tarde.'; console.error(e); }
     };
