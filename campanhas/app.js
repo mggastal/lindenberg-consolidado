@@ -30,13 +30,13 @@ const mesFim = k => { const [a, m] = k.split('-').map(Number); return Math.round
 
 /* ---------- estado ---------- */
 const DIMS = [['emp', 'Produto'], ['ca', 'Canal'], ['cp', 'Campanha'], ['cj', 'Conjunto'], ['an', 'Anúncio'], ['pl', 'Plataforma'], ['ti', 'Tipo'], ['eq', 'Equipe'], ['co', 'Corretor'], ['mo', 'Motivo']];
-const ABAS = [['geral', 'Visão geral'], ['alertas', 'Alertas'], ['campanhas', 'Campanhas'], ['descartes', 'Descartes'], ['times', 'Produtos e equipes'], ['safra', 'Safra'], ['notas', 'Como ler']];
+const ABAS = [['geral', 'Visão geral'], ['alertas', 'Alertas'], ['campanhas', 'Campanhas'], ['descartes', 'Descartes'], ['parados', 'Em aberto +30 dias'], ['times', 'Produtos e equipes'], ['safra', 'Safra'], ['notas', 'Como ler']];
 const S = {
   aba: 'geral', preset: '30d', ini: 0, fim: 0, comparar: true, modo: 'exato',
   f: Object.fromEntries(DIMS.map(d => [d[0], new Set()])),
   ordem: {}, abertos: new Set(), limite: {},
   nivel: 'cp', busca: '', minCamp: 1,
-  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo',
+  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo', parDias: 30,
   linhas: 'cp', valor: 'pct', minDesc: 20, motivoTend: null,
 };
 const motCol = () => S.modo === 'grupo' ? 'gr' : 'mo';
@@ -79,6 +79,12 @@ function agg(ids) {
   m.visitas = m.agend + m.realiz + m.prop + m.venda;
   return m;
 }
+/* parado: atendimento ainda aberto, sem qualificação, e com mais de N dias na data da última listagem */
+function parados(dias) {
+  const base = leads(minLead, maxLead - dias - 1);
+  return { base, ids: base.filter(i => L.at[i] !== ID.fin && !idQual.has(L.st[i])) };
+}
+
 const topMot = m => [...m.mot].sort((a, b) => b[1] - a[1]);
 
 /* ---------- investimento ---------- */
@@ -252,10 +258,12 @@ function kpis() {
   const p = temAnt ? agg(leads(a, z)) : null, q = temAnt ? invest(a, z) : null;
   const d = (x, y, melhor, pp) => temAnt ? delta(x, y, melhor, pp) : '';
   const aprox = v.est ? '≈ ' : '';
+  const par = parados(30);
   return `<div class="kpis">
   ${kpi('Leads Sigavi', int(m.n), fp(pct(m.novos, m.n)) + ' novos', d(m.n, p?.n, 1))}
   ${kpi('Em atendimento', fp(pct(m.emAt, m.n)), int(m.emAt) + ' leads', d(pct(m.emAt, m.n), p && pct(p.emAt, p.n), 1, true))}
   ${kpi('Qualificados', int(m.qual), fp(pct(m.qual, m.n)) + ' dos leads', d(m.qual, p?.qual, 1))}
+  <button class="kpi ir" data-aba="parados"><small>Em atendimento há +30 dias</small><b>${int(par.ids.length)}</b><i>${fp(pct(par.ids.length, par.base.length))} dos leads antigos · todo o histórico</i></button>
   ${kpi('Visitas', int(m.visitas), int(m.venda) + ' venda(s)', d(m.visitas, p?.visitas, 1))}
   ${kpi('Investimento', aprox + brl(v.total), v.total == null ? '' : v.soMeta ? 'só Meta' : `Meta ${brlK(v.meta)} · Google ${aprox}${brlK(v.google)}`, d(v.total, q?.total, 0))}
   ${kpi('Custo por lead', aprox + brl(div(v.total, m.n)), 'investimento ÷ leads Sigavi', d(div(v.total, m.n), q && div(q.total, p.n), -1))}
@@ -457,6 +465,46 @@ function tTimes(el) {
     bloco('Corretores', 'Quem está como corretor atual. Mínimo de 10 leads no período.', 'd-co', 'co', { min: 10, limite: 30 });
 }
 
+function tParados(el) {
+  const dias = S.parDias, { base, ids } = parados(dias);
+  const corte = maxLead - dias - 1;
+  const conta = (x, st) => x.filter(i => L.st[i] === st).length;
+  const idade = i => maxLead - L.d[i];
+  const tab = (titulo, col, sub) => {
+    const gb = agrupar(base, col);
+    const linhas = [...agrupar(ids, col)].map(([k, x]) => ({
+      k, nome: D[col][k], par: x.length, base: gb.get(k).length, pp: pct(x.length, gb.get(k).length),
+      contato: conta(x, ID.contato), tentando: conta(x, ID.tentando), nat: conta(x, ID.naoAt),
+      m90: x.filter(i => idade(i) > 90).length, m180: x.filter(i => idade(i) > 180).length,
+      media: x.reduce((s, i) => s + idade(i), 0) / x.length,
+    }));
+    const n = (k, r, t) => ({ k, r, t, h: l => int(l[k]) });
+    const cols = [
+      { k: 'nome', r: DIMS.find(d => d[0] === col)[1], esq: true, cls: 'esq nome', s: l => l.nome, h: l => `<button class="lk limpo" data-filtra="${col}:${l.k}">${esc(l.nome)}</button>` },
+      n('par', 'Parados'), n('base', `Leads com +${dias} dias`),
+      { k: 'pp', r: '% parado', h: l => fp(l.pp), st: l => !l.pp ? '' : `background:rgba(200,16,46,${Math.min(l.pp, 30) / 75})` },
+      n('contato', 'Em contato'), n('tentando', 'Tentando contato'), n('nat', 'Não atendido'),
+      n('m90', 'Há +90 dias'), n('m180', 'Há +180 dias'),
+      { k: 'media', r: 'Idade média', t: 'Dias desde a entrada', h: l => int(l.media) + ' dias' },
+    ];
+    return `<div class="card"><h2>${titulo}</h2><div class="sub">${sub}</div>${tabela('par-' + col, cols, linhas, { ordem: { k: 'par', asc: false }, limite: 25 })}</div>`;
+  };
+  const kp = (rot, st) => { const q = conta(ids, st); return kpi(rot, int(q), fp(pct(q, ids.length)) + ' dos parados'); };
+  el.innerHTML = `<div class="card"><h2>Em atendimento há mais de ${dias} dias</h2>
+    <div class="sub">Leads que entraram até ${br(corte)} e seguem com atendimento aberto, sem qualificação e sem descarte, na listagem do Sigavi de ${br(maxLead)}. Aqui vale todo o histórico (desde ${br(minLead)}) com os filtros; o período do topo não se aplica. Clique em um nome para filtrar.</div>
+    <div class="ctrl"><div class="seg">${[30, 60, 90, 180].map(d => `<button data-pardias="${d}" class="${dias === d ? 'on' : ''}">+${d} dias</button>`).join('')}</div></div></div>
+    <div class="kpis">${kpi('Parados', int(ids.length), fp(pct(ids.length, base.length)) + ` dos ${int(base.length)} leads com +${dias} dias`)}${kp('Em contato', ID.contato)}${kp('Tentando contato', ID.tentando)}${kp('Não atendido', ID.naoAt)}</div>
+    <div class="card"><h2>Parados por mês de entrada</h2><div class="sub">Quando entraram os leads que continuam abertos</div><div id="gp"></div></div>` +
+    tab('Por corretor', 'co', 'Corretor atual de cada lead') + tab('Por equipe', 'eq', '') + tab('Por produto', 'emp', '') + tab('Por campanha', 'cp', 'Campanha de origem do lead');
+  const meses = base.length ? [...new Set(base.map(i => mesKey(L.d[i])))].sort() : [];
+  if (!meses.length) { $('#gp').innerHTML = '<div class="vazio">Sem leads com essa idade.</div>'; return; }
+  const pos = new Map(meses.map((k, i) => [k, i])), v = [0, 1, 2, 3].map(() => Array(meses.length).fill(0));
+  for (const i of ids) v[L.st[i] === ID.contato ? 0 : L.st[i] === ID.tentando ? 1 : L.st[i] === ID.naoAt ? 2 : 3][pos.get(mesKey(L.d[i]))]++;
+  const series = [{ nome: 'Em contato', c: COR.atend, v: v[0] }, { nome: 'Tentando contato', c: '#E69500', v: v[1] }, { nome: 'Não atendido', c: '#C8102E', v: v[2] }];
+  if (v[3].some(Boolean)) series.push({ nome: 'Outros', c: '#D5CCCA', v: v[3], claro: true });
+  barras($('#gp'), meses.map(mesNome), series, { h: 220 });
+}
+
 function tDescartes(el) {
   const ids = leads(S.ini, S.fim), m = agg(ids), nomes = motNomes(), col = motCol();
   const top = topMot(m).slice(0, 8).map(x => x[0]);
@@ -544,6 +592,7 @@ function tNotas(el) {
   <p><b>Leads Sigavi</b>: cada linha da aba "Sigavi Relatório", pela data de entrada. Vai até ${br(maxLead)} e só anda quando a aba é atualizada.</p>
   <p><b>Campanha de cada lead</b>: o último formulário do Meta do mesmo empreendimento da FAC, preenchido por aquele e-mail nos 2 dias anteriores; se não houver, o último de qualquer empreendimento até a data da FAC. A coluna "Campanha no Meta" da planilha (e o Looker) usa o primeiro, de qualquer data, por isso os números por campanha podem diferir.</p>
   <p><b>Qualificado</b>: situação Qualificado, Visita Agendada, Visita Realizada, Proposta ou Venda (igual ao Looker). <b>Visitas</b>: as mesmas, sem "Qualificado".</p>
+  <p><b>Em atendimento há +30 dias</b>: atendimento ainda aberto, sem qualificação nem descarte, em lead que entrou há mais de 30 dias contados da última listagem. Considera todo o histórico, não o período do filtro.</p>
   <p><b>Em atendimento</b> e <b>descartado</b>: campo Atendimento e Motivo Finalização. O % de cada motivo é sobre os descartados.</p>
   <p><b>Investimento Meta</b>: aba "Campanhas Dados", diário, por anúncio. O produto sai do nome da campanha. Nas campanhas [LV] (conta Lindenberg Vendas, "Institucional" no Histórico) vale o produto em que os leads delas entram no CRM, como Duarte Jota e Duarte Ibirapuera.</p>
   <p><b>Investimento Google</b>: ${G.diario ? 'aba diária por campanha.' : 'aba "Google ADS", mensal por conta. Em recortes que cortam um mês, o valor é rateado por dia e aparece com ≈. Nesta aba a conta Jota não separa Studios de Residencial (tudo em Jota Residencial).'} O Google não se liga a uma campanha específica do CRM, então entra só por produto, canal e total.</p>
@@ -636,7 +685,7 @@ function desenhar() {
   el.style.display = 'contents';
   const tela = $('#tela'), y = scrollY;
   tela.replaceChildren(el);
-  ({ alertas: tAlertas, geral: tGeral, campanhas: tCampanhas, descartes: tDescartes, times: tTimes, safra: tSafra, notas: tNotas })[S.aba](el);
+  ({ alertas: tAlertas, geral: tGeral, campanhas: tCampanhas, descartes: tDescartes, parados: tParados, times: tTimes, safra: tSafra, notas: tNotas })[S.aba](el);
   scrollTo(0, y);
 }
 
@@ -664,6 +713,7 @@ function eventos() {
     if ((t = q('[data-mais]'))) { const id = t.dataset.mais; S.limite[id] = (S.limite[id] || TAB[id].op.limite || 60) + 60; const w = t.closest('[data-tab]'); w.innerHTML = corpoTabela(id); return; }
     if ((t = q('[data-nivel]'))) { S.nivel = t.dataset.nivel; S.abertos.clear(); return desenhar(); }
     if ((t = q('[data-valor]'))) { S.valor = t.dataset.valor; return desenhar(); }
+    if ((t = q('[data-pardias]'))) { S.parDias = +t.dataset.pardias; return desenhar(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#gaveta').hidden = true; fecharPop(); } });
   const dica = $('#dica');
