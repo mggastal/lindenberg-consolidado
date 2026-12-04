@@ -13,7 +13,7 @@ const pct = (a, b) => b ? a / b * 100 : null;
 const fp = v => v == null || !isFinite(v) ? 'n/d' : nf1.format(v) + '%';
 const div = (a, b) => a != null && b ? a / b : null;
 
-let B, D, L, M, G, idQual, ID = {};
+let B, D, L, M, G, TODAS, idQual, ID = {};
 let minLead, maxLead, maxMeta, maxGoogle, maxSpend;
 
 /* ---------- datas ---------- */
@@ -36,13 +36,21 @@ const S = {
   f: Object.fromEntries(DIMS.map(d => [d[0], new Set()])),
   ordem: {}, abertos: new Set(), limite: {},
   nivel: 'cp', busca: '', minCamp: 1,
-  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo', parDias: 30,
+  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo', parDias: 30, contar: 'pessoa',
   linhas: 'cp', valor: 'pct', minDesc: 20, motivoTend: null,
 };
 const motCol = () => S.modo === 'grupo' ? 'gr' : 'mo';
 const motNomes = () => D[motCol()];
 const colDe = k => k === 'mo' ? motCol() : k;
 const dimNomes = k => D[colDe(k)];
+
+/* ---------- contagem ---------- */
+/* O Sigavi repete a mesma FAC a cada nova entrada da pessoa. Em "pessoa" vale só a primeira,
+   com a data, o produto e a campanha dela. */
+function usarContagem() {
+  if (S.contar !== 'pessoa' || !TODAS.pri) { L = TODAS; return; }
+  L = Object.fromEntries(Object.entries(TODAS).map(([k, v]) => [k, v.filter((_, i) => TODAS.pri[i])]));
+}
 
 /* ---------- filtro de leads ---------- */
 function leads(ini, fim, ignora) {
@@ -589,7 +597,8 @@ function tSafra(el) {
 
 function tNotas(el) {
   el.innerHTML = `<div class="card"><h2>Como ler este painel</h2><div class="notas">
-  <p><b>Leads Sigavi</b>: cada linha da aba "Sigavi Relatório", pela data de entrada. Vai até ${br(maxLead)} e só anda quando a aba é atualizada.</p>
+  <p><b>Uma vez por pessoa</b>: o Sigavi repete a mesma FAC a cada retorno. O padrão é contar cada FAC uma única vez, na primeira entrada dos últimos 12 meses, com a data, o produto e a campanha dela. Retornos posteriores não contam, inclusive os gerados por remarketing. "Todas as entradas" conta cada linha, como o Looker.</p>
+  <p><b>Leads Sigavi</b>: linhas da aba "Sigavi Relatório", pela data de entrada. Vai até ${br(maxLead)} e só anda quando a aba é atualizada.</p>
   <p><b>Campanha de cada lead</b>: o último formulário do Meta do mesmo empreendimento da FAC, preenchido por aquele e-mail nos 2 dias anteriores; se não houver, o último de qualquer empreendimento até a data da FAC. A coluna "Campanha no Meta" da planilha (e o Looker) usa o primeiro, de qualquer data, por isso os números por campanha podem diferir.</p>
   <p><b>Qualificado</b>: situação Qualificado, Visita Agendada, Visita Realizada, Proposta ou Venda (igual ao Looker). <b>Visitas</b>: as mesmas, sem "Qualificado".</p>
   <p><b>Em atendimento há +30 dias</b>: atendimento ainda aberto, sem qualificação nem descarte, em lead que entrou há mais de 30 dias contados da última listagem. Considera todo o histórico, não o período do filtro.</p>
@@ -645,6 +654,7 @@ function pintarBarra() {
   $('#preset').value = S.preset; $('#ini').value = iso(S.ini); $('#fim').value = iso(S.fim);
   $('#comparar').checked = S.comparar;
   document.querySelectorAll('#modo button').forEach(b => b.classList.toggle('on', b.dataset.m === S.modo));
+  document.querySelectorAll('#contar button').forEach(b => b.classList.toggle('on', b.dataset.c === S.contar));
   $('#filtros').innerHTML = DIMS.map(([k, r]) => `<button class="fbtn ${S.f[k].size ? 'on' : ''}" data-dim="${k}">${r}${S.f[k].size ? ' (' + S.f[k].size + ')' : ''} ▾</button>`).join('');
   const chips = DIMS.flatMap(([k, r]) => [...S.f[k]].map(v => `<button class="chip" data-tira="${k}:${v}" title="Remover">${r}: ${esc(dimNomes(k)[v])} ×</button>`));
   $('#chips').innerHTML = chips.join('') + (chips.length ? '<button class="chip limpar" data-limpa>Limpar filtros</button>' : '');
@@ -703,6 +713,7 @@ function eventos() {
     if (!$('#pop').hidden && !e.target.closest('#pop') && e.target.isConnected) fecharPop();
     if ((t = q('[data-aba]'))) { S.aba = t.dataset.aba; scrollTo(0, 0); return desenhar(); }
     if ((t = q('#modo button'))) { if (S.modo !== t.dataset.m) { S.modo = t.dataset.m; S.f.mo.clear(); desenhar(); } return; }
+    if ((t = q('#contar button'))) { if (S.contar !== t.dataset.c) { S.contar = t.dataset.c; usarContagem(); $('#gaveta').hidden = true; desenhar(); } return; }
     if ((t = q('[data-tira]'))) { const [k, v] = t.dataset.tira.split(':'); S.f[k].delete(+v); return desenhar(); }
     if (q('[data-limpa]')) { Object.values(S.f).forEach(s => s.clear()); return desenhar(); }
     if ((t = q('[data-filtra]'))) { const [k, v] = t.dataset.filtra.split(':'); S.f[k].has(+v) && !t.closest('#gaveta') ? S.f[k].delete(+v) : S.f[k].add(+v); $('#gaveta').hidden = true; return desenhar(); }
@@ -730,12 +741,14 @@ function eventos() {
 
 function iniciar(dados) {
   B = Date.parse(dados.base + 'T00:00:00Z');
-  D = dados.dims; L = dados.leads; M = dados.meta; G = dados.google;
+  D = dados.dims; TODAS = dados.leads; M = dados.meta; G = dados.google;
+  usarContagem();
+  $('#contar').hidden = !TODAS.pri;
   const acha = (dim, nome) => D[dim].findIndex(v => v.toLowerCase() === nome.toLowerCase());
   ID = { novo: acha('ti', 'Novo Lead'), emAt: acha('at', 'Em Atendimento'), fin: acha('at', 'Atendimento Finalizado'), contato: acha('st', 'Em Contato'), tentando: acha('st', 'Tentando Contato'), naoAt: acha('st', 'Não Atendido'), qualificado: acha('st', 'Qualificado'), agendada: acha('st', 'Visita Agendada'), realizada: acha('st', 'Visita Realizada'), proposta: acha('st', 'Proposta'), venda: acha('st', 'Venda'), aberto: { mo: acha('mo', '(em aberto)'), gr: acha('gr', '(em aberto)') } };
   idQual = new Set(QUALIF.map(n => acha('st', n)));
   const ext = a => a.reduce((r, v) => [Math.min(r[0], v), Math.max(r[1], v)], [Infinity, -Infinity]);
-  [minLead, maxLead] = ext(L.d);
+  [minLead, maxLead] = ext(TODAS.d);
   maxMeta = ext(M.d)[1];
   const geradoEm = deIso(dados.gerado.slice(0, 10).split('/').reverse().join('-'));
   maxGoogle = G.diario ? ext(G.d)[1] : geradoEm - 1;

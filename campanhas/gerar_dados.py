@@ -4,7 +4,8 @@ Gera os dados do dash de campanhas (lindenberg-consolidado/campanhas).
 
 Baixa a planilha Leadform Lindenberg (a mesma que alimenta o Looker) e grava um
 JSON compacto, SEM nenhum dado pessoal de lead (nome, telefone, e-mail,
-mensagem e número de FAC ficam de fora).
+mensagem e número de FAC ficam de fora). O número da FAC só é usado aqui para
+marcar a primeira entrada de cada pessoa (campo "pri").
 
 Uso:
   python3 gerar_dados.py --saida dados_local.json          # baixa a planilha
@@ -297,6 +298,7 @@ def montar(caminho):
     cab, col, it = ler(wb, 'Sigavi Relatório')
     campos = ('d', 'emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'fl')
     L = {n: [] for n in campos}
+    entradas = {}  # FAC -> [(data, não é "Novo Lead", hora, linha)]; o Sigavi repete a FAC a cada retorno
     plataformas = {'ig': 'Instagram', 'fb': 'Facebook', 'an': 'Audience Network', 'site': 'Site'}
 
     def g(r, nome):
@@ -329,6 +331,8 @@ def montar(caminho):
                 plat = 'Site'
                 atrib['anterior'] += 1
         motivo = g(r, 'Motivo Finalização')
+        fac = g(r, 'Fac') or f'sem-fac-{len(L["d"])}'
+        entradas.setdefault(fac, []).append((d, g(r, 'Tipo') != 'Novo Lead', g(r, 'Hora Lead').zfill(8), len(L['d'])))
         flag = lambda n: g(r, n).upper() in ('VERDADEIRO', 'TRUE')
         L['d'].append(idx(d))
         L['emp'].append(D['emp'](PRODUTOS.get(emp.upper(), emp.title() or '(sem produto)')))
@@ -346,6 +350,10 @@ def montar(caminho):
         L['mo'].append(D['mo'](motivo or '(em aberto)'))
         L['gr'].append(D['gr'](GRUPOS.get(motivo, 'Outros') if motivo else '(em aberto)'))
         L['fl'].append((1 if flag('Visita') else 0) | (2 if flag('Proposta') else 0) | (4 if flag('Venda') else 0))
+
+    L['pri'] = [0] * len(L['d'])
+    for linhas in entradas.values():
+        L['pri'][min(linhas)[3]] = 1
 
     # Campanhas da conta Lindenberg Vendas ("[LV]" no nome): o produto é aquele em que os leads
     # delas caem no CRM (é assim que Duarte Jota e Duarte Ibirapuera recebem o investimento).
@@ -401,6 +409,7 @@ def main():
     with open(a.saida, 'w', encoding='utf-8') as f:
         json.dump(dados, f, ensure_ascii=False, separators=(',', ':'))
     L, M, G = dados['leads'], dados['meta'], dados['google']
+    print(f"pessoas (FAC única) {sum(L['pri'])} em {len(L['d'])} entradas")
     ult = lambda s: (BASE + dt.timedelta(days=max(s))).strftime('%d/%m/%Y')
     print(f"leads {len(L['d'])} (até {ult(L['d'])}) | meta {len(M['d'])} linhas (até {ult(M['d'])}) | "
           f"google {'diário' if G['diario'] else 'mensal'} {len(G['d'])} linhas | "
