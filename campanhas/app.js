@@ -274,7 +274,7 @@ function kpis() {
   return `<div class="kpis">
   ${kpi('Leads Sigavi', int(m.n), fp(pct(m.novos, m.n)) + ' novos', d(m.n, p?.n, 1))}
   ${kpi('Em atendimento', fp(pct(m.emAt, m.n)), int(m.emAt) + ' leads', d(pct(m.emAt, m.n), p && pct(p.emAt, p.n), 1, true))}
-  ${kpi('Qualificados', int(m.qual), `${fp(pct(m.qual, m.n))} dos leads · ${int(m.soQual)} só "Qualificado"`, d(m.qual, p?.qual, 1))}
+  ${kpi('Qualificados', int(m.qual), `${fp(pct(m.qual, m.n))} dos leads · ${int(m.soQual)} na situação Qualificado`, d(m.qual, p?.qual, 1))}
   <button class="kpi ir" data-aba="parados"><small>Em atendimento há +30 dias</small><b>${int(par.ids.length)}</b><i>${fp(pct(par.ids.length, par.base.length))} dos leads antigos · todo o histórico</i></button>
   ${kpi('Visitas', int(m.visitas), `${int(m.realiz + m.prop + m.venda)} realizadas ou além · ${int(m.agend)} agendadas · ${int(m.venda)} venda(s)`, d(m.visitas, p?.visitas, 1))}
   ${kpi('Investimento', aprox + brl(v.total), v.total == null ? '' : v.soMeta ? 'só Meta' : `Meta ${brlK(v.meta)} · Google ${aprox}${brlK(v.google)}`, d(v.total, q?.total, 0))}
@@ -311,7 +311,7 @@ function funil(m, ids) {
   return `<div class="funil">${linhaF('Leads', m.n)}
     ${grupo('Descartados', desc)}${linhaF('Finalizados sem qualificar', desc, '#B9AEAC')}
     ${grupo('Em aberto, sem qualificar', nAb)}${[...abertos].sort((a, b) => b[1] - a[1]).map(([k, v]) => linhaF(esc(D.st[k]), v, COR.atend)).join('')}
-    ${grupo('Qualificados, pela situação atual', m.qual)}${linhaF('Só "Qualificado"', m.soQual)}${linhaF('Visita agendada', q(ID.agendada))}${linhaF('Visita realizada', q(ID.realizada))}${linhaF('Proposta', m.prop)}${linhaF('Venda', m.venda)}</div>`;
+    ${grupo('Qualificados, pela situação atual', m.qual)}${linhaF('Qualificado', m.soQual)}${linhaF('Visita agendada', q(ID.agendada))}${linhaF('Visita realizada', q(ID.realizada))}${linhaF('Proposta', m.prop)}${linhaF('Venda', m.venda)}</div>`;
 }
 
 /* grupos de leads e investimento por uma dimensão */
