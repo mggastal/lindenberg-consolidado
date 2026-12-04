@@ -3,10 +3,12 @@
 Gera os dados do dash de campanhas (lindenberg-consolidado/campanhas).
 
 Baixa a planilha Leadform Lindenberg (a mesma que alimenta o Looker) e grava um
-JSON compacto, SEM nenhum dado pessoal de lead (nome, telefone, e-mail e
-mensagem ficam de fora). O número da FAC é usado aqui para marcar entradas
-repetidas (campo "nova") e a primeira de cada pessoa ("pri"), e só vai no
-arquivo (cifrado) para os leads qualificados, para a lista de conferência.
+JSON compacto. A mensagem do lead nunca vai. O número da FAC é usado aqui para
+marcar entradas repetidas (campo "nova") e a primeira de cada pessoa ("pri"), e
+só vai no arquivo (cifrado) para os leads qualificados, para a lista de
+conferência. Nome, telefone e e-mail, também só dos qualificados, entram apenas
+se a chave.json foi criada com senha forte (o repositório é público: senha curta
+se descobre por tentativa) ou, para testar no próprio computador, com --contatos.
 
 Uso:
   python3 gerar_dados.py --saida dados_local.json          # baixa a planilha
@@ -245,7 +247,15 @@ def formulario_da_fac(meus, d, produto):
     return max(mesmo or antes, key=lambda x: (x[0], x[1]))
 
 
-def montar(caminho):
+def chave_forte():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'chave.json'), encoding='utf-8') as f:
+            return json.load(f).get('forte') is True
+    except (OSError, ValueError):
+        return False
+
+
+def montar(caminho, com_contatos=False):
     wb = openpyxl.load_workbook(caminho, read_only=True, data_only=True)
     D = {k: Dim() for k in ('emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'gc')}
 
@@ -309,6 +319,7 @@ def montar(caminho):
     campos = ('d', 'emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'fl', 'fac')
     L = {n: [] for n in campos}
     entradas = {}  # FAC -> [(minuto, não é "Novo Lead", linha, produto)]; o Sigavi repete a FAC a cada retorno
+    contatos = {}  # FAC qualificada -> [nome, telefone, e-mail]
     plataformas = {'ig': 'Instagram', 'fb': 'Facebook', 'an': 'Audience Network', 'site': 'Site'}
 
     def g(r, nome):
@@ -361,6 +372,8 @@ def montar(caminho):
         L['gr'].append(D['gr'](GRUPOS.get(motivo, 'Outros') if motivo else '(em aberto)'))
         qualificado = g(r, 'Situação Atendimento') in QUALIFICADAS
         L['fac'].append(int(num(r[col['Fac']])) if qualificado else 0)
+        if com_contatos and qualificado and L['fac'][-1]:
+            contatos.setdefault(str(L['fac'][-1]), [g(r, 'Cliente'), g(r, 'Telefone'), g(r, 'Contato')])
         L['fl'].append((1 if flag('Visita') else 0) | (2 if flag('Proposta') else 0) | (4 if flag('Venda') else 0))
 
     L['pri'], L['nova'] = [0] * len(L['d']), [0] * len(L['d'])
@@ -402,6 +415,7 @@ def montar(caminho):
         'leads': L,
         'meta': meta,
         'google': google,
+        **({'contatos': contatos} if com_contatos else {}),
     }
 
 
@@ -409,6 +423,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--xlsx')
     ap.add_argument('--saida', required=True)
+    ap.add_argument('--contatos', action='store_true', help='só para teste local: inclui nome, telefone e e-mail')
     a = ap.parse_args()
     caminho = a.xlsx
     tmp = None
@@ -420,7 +435,7 @@ def main():
             sys.exit('Download inesperado (arquivo muito pequeno).')
         caminho = tmp
     try:
-        dados = montar(caminho)
+        dados = montar(caminho, a.contatos or chave_forte())
     finally:
         if tmp:
             os.unlink(tmp)
@@ -428,6 +443,7 @@ def main():
         json.dump(dados, f, ensure_ascii=False, separators=(',', ':'))
     L, M, G = dados['leads'], dados['meta'], dados['google']
     print(f"{len(L['d'])} linhas | {sum(L['nova'])} entradas sem repetição | {sum(L['pri'])} pessoas (FAC única)")
+    print(f"contatos dos qualificados: {len(dados['contatos'])} FACs" if 'contatos' in dados else 'contatos fora do arquivo (a senha do painel não é forte)')
     ult = lambda s: (BASE + dt.timedelta(days=max(s))).strftime('%d/%m/%Y')
     print(f"leads {len(L['d'])} (até {ult(L['d'])}) | meta {len(M['d'])} linhas (até {ult(M['d'])}) | "
           f"google {'diário' if G['diario'] else 'mensal'} {len(G['d'])} linhas | "

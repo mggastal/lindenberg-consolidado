@@ -86,7 +86,7 @@ td.nome .lk:hover{color:var(--red);text-decoration:underline}
 .n1{padding-left:24px!important}.n2{padding-left:48px!important}
 tr.f1 td{background:#FCFAF9}tr.f2 td{background:#F8F4F2}
 .mini{color:var(--mut);font-size:11px}
-td.motivo{white-space:normal;min-width:130px;max-width:210px;font-size:11.5px;line-height:1.25;text-align:left}
+td.motivo{white-space:normal;word-break:break-word;min-width:130px;max-width:210px;font-size:11.5px;line-height:1.25;text-align:left}
 .mapa th{white-space:normal;max-width:96px;min-width:62px}
 .mapa td.c{text-align:center}
 .mais{margin-top:9px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 14px;font-size:12.5px}
@@ -141,3 +141,28 @@ td.motivo{white-space:normal;min-width:130px;max-width:210px;font-size:11.5px;li
 .notas{font-size:12.5px;color:var(--ink2);display:flex;flex-direction:column;gap:6px}
 @media(max-width:760px){.als{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}#barra{position:static;padding:10px 16px}main{padding:14px 16px 50px}header{padding:10px 16px}#abas{margin-left:0}#modo{margin-left:0}.bl{grid-template-columns:130px 1fr 84px}}
 .fgrupo{display:flex!important;justify-content:space-between;grid-template-columns:none!important;margin-top:7px;padding-top:6px;border-top:1px solid var(--line);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ink2)}
+
+/* lista de qualificados: tabela larga, com barra de rolagem sempre visível e cabeçalho fixo */
+#qlista .rolagem{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:8px}
+#qlista .rolagem::-webkit-scrollbar{width:12px;height:14px}
+#qlista .rolagem::-webkit-scrollbar-track{background:#F3EEEC}
+#qlista .rolagem::-webkit-scrollbar-thumb{background:#B89CA1;border-radius:8px;border:3px solid #F3EEEC}
+#qlista .rolagem::-webkit-scrollbar-thumb:hover{background:var(--red-dark)}
+@supports not selector(::-webkit-scrollbar){#qlista .rolagem{scrollbar-color:#B89CA1 #F3EEEC}}
+#qlista table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:13px}
+#qlista th{position:sticky;top:0;z-index:2;white-space:nowrap;padding:9px 10px}
+#qlista td{padding:8px 10px;vertical-align:top;background:#fff}
+#qlista tbody tr:hover td{background:#FDF6F7}
+#qlista .ql{width:250px;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.3}
+#qlista .mais{position:sticky;left:10px;margin:9px 0}
+@media(min-width:761px){
+  /* data, FAC e nome ficam parados na rolagem lateral; a sombra de 2px fecha as frestas entre as colunas fixas */
+  #qlista tr>:nth-child(1),#qlista tr>:nth-child(2){position:sticky;left:0;z-index:1;box-shadow:-2px 0 0 var(--f),2px 0 0 var(--f)}
+  #qlista tr>:nth-child(2){left:90px}
+  #qlista .comnome tr>:nth-child(3){position:sticky;left:162px;z-index:1;box-shadow:-2px 0 0 var(--f),1px 0 0 var(--line)}
+  #qlista th{--f:var(--red-dark)}
+  #qlista td{--f:#fff}
+  #qlista tbody tr:hover td{--f:#FDF6F7}
+  #qlista th:nth-child(-n+2),#qlista .comnome th:nth-child(3){z-index:3}
+}
+#qlista .q1{width:70px}#qlista .q2{width:52px}#qlista .q3{width:180px;white-space:normal;word-break:break-word;font-weight:600}

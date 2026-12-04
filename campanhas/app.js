@@ -13,7 +13,7 @@ const pct = (a, b) => b ? a / b * 100 : null;
 const fp = v => v == null || !isFinite(v) ? 'n/d' : nf1.format(v) + '%';
 const div = (a, b) => a != null && b ? a / b : null;
 
-let B, D, L, M, G, TODAS, idQual, ID = {};
+let B, D, L, M, G, TODAS, CONTATOS, idQual, ID = {};
 let minLead, maxLead, maxMeta, maxGoogle, maxSpend;
 
 /* ---------- datas ---------- */
@@ -617,6 +617,10 @@ function tSafra(el) {
 }
 
 /* lista dos qualificados da safra, com período próprio (data de entrada do lead) */
+function contato(fac) {
+  const c = CONTATOS && CONTATOS[fac];
+  return c ? { nome_: c[0], tel: c[1], mail: c[2] } : {};
+}
 function pintarQualificados() {
   const alvo = $('#qlista'); if (!alvo) return;
   const meses = [...new Set(L.d.map(mesKey))].sort().reverse();
@@ -629,28 +633,30 @@ function pintarQualificados() {
   const ids = S.qlSit === '' ? todos : todos.filter(i => L.st[i] === +S.qlSit);
   const repetida = i => (L.st[i] === ID.proposta || L.st[i] === ID.venda) && !unica(i);
   const linhas = ids.map(i => ({
-    data: L.d[i], fac: L.fac[i], emp: D.emp[L.emp[i]], sit: D.st[L.st[i]], rep: repetida(i), at: D.at[L.at[i]],
+    data: L.d[i], fac: L.fac[i], ...contato(L.fac[i]), emp: D.emp[L.emp[i]], sit: D.st[L.st[i]], rep: repetida(i), at: D.at[L.at[i]],
     mot: L.mo[i] === ID.aberto.mo ? '' : D.mo[L.mo[i]], ca: D.ca[L.ca[i]], cp: D.cp[L.cp[i]], cj: D.cj[L.cj[i]], an: D.an[L.an[i]],
     ti: D.ti[L.ti[i]], eq: D.eq[L.eq[i]], co: D.co[L.co[i]],
   }));
   const t = (k, r, cls = '') => ({ k, r, esq: true, cls: 'esq ' + cls, h: x => esc(x[k] || '-') });
+  const longa = (k, r) => ({ ...t(k, r), h: x => `<div class="ql">${esc(x[k] || '-')}</div>` });
   const cols = [
-    { k: 'data', r: 'Entrada', h: x => br(x.data) },
-    { k: 'fac', r: 'FAC', h: x => x.fac || '-' },
+    { k: 'data', r: 'Entrada', h: x => `<div class="q1">${br(x.data)}</div>` },
+    { k: 'fac', r: 'FAC', h: x => `<div class="q2">${x.fac || '-'}</div>` },
+    ...(CONTATOS ? [{ ...t('nome_', 'Nome'), h: x => `<div class="q3">${esc(x.nome_ || '-')}</div>` }, t('tel', 'Telefone'), t('mail', 'E-mail')] : []),
     t('emp', 'Empreendimento'),
     { ...t('sit', 'Situação'), h: x => esc(x.sit) + (x.rep ? '<div class="mini">mesma FAC, já contada</div>' : '') },
     { ...t('at', 'Atendimento'), h: x => esc(x.at) + (x.mot ? `<div class="mini">${esc(x.mot)}</div>` : '') },
-    t('ca', 'Canal'), t('cp', 'Campanha de origem', 'motivo'), t('cj', 'Conjunto', 'motivo'), t('an', 'Anúncio', 'motivo'),
+    t('ca', 'Canal'), longa('cp', 'Campanha de origem'), longa('cj', 'Conjunto'), longa('an', 'Anúncio'),
     t('ti', 'Tipo'), t('eq', 'Equipe'), t('co', 'Corretor'),
   ];
   const pessoas = new Set(ids.map(i => L.fac[i])).size;
   const op = (v, r) => `<option value="${v}" ${String(S.qlPer) === v ? 'selected' : ''}>${r}</option>`;
   alvo.innerHTML = `<h2>Leads qualificados considerados</h2>
-    <div class="sub">${int(ids.length)} entrada(s) de ${int(pessoas)} FAC(s), de ${br(ini)} a ${br(fim)}, pela data de entrada do lead. A situação é a atual no Sigavi. Os filtros de cima também valem.</div>
+    <div class="sub">${int(ids.length)} entrada(s) de ${int(pessoas)} FAC(s), de ${br(ini)} a ${br(fim)}, pela data de entrada do lead. A situação é a atual no Sigavi. Os filtros de cima também valem.${CONTATOS ? '' : ' Nome, telefone e e-mail aparecem depois que o painel passar a usar uma senha forte.'}</div>
     <div class="ctrl"><select id="qlPer">${op('tudo', 'Todo o histórico')}${op('topo', 'Período do topo')}${meses.map(k => op(k, mesNome(k))).join('')}${op('datas', 'Escolher datas')}</select>
     ${S.qlPer === 'datas' ? `<input type="date" id="qlIni" value="${iso(ini)}"><span class="ate">até</span><input type="date" id="qlFim" value="${iso(fim)}">` : ''}
     <select id="qlSit"><option value="">Todas as situações (${int(todos.length)})</option>${sits.map(k => `<option value="${k}" ${S.qlSit === String(k) ? 'selected' : ''}>${esc(D.st[k])} (${int(todos.filter(i => L.st[i] === k).length)})</option>`).join('')}</select></div>
-    ${tabela('qlista', cols, linhas, { ordem: { k: 'data', asc: false }, limite: 50 })}`;
+    ${tabela('qlista', cols, linhas, { ordem: { k: 'data', asc: false }, limite: 50, cls: CONTATOS ? 'comnome' : '' })}`;
   $('#qlPer').onchange = e => { S.qlPer = e.target.value; if (S.qlPer === 'datas') { S.qlIni = ini; S.qlFim = fim; } pintarQualificados(); };
   $('#qlSit').onchange = e => { S.qlSit = e.target.value; pintarQualificados(); };
   const datas = () => { const a = $('#qlIni').value, z = $('#qlFim').value; if (!a || !z) return; S.qlIni = Math.min(deIso(a), deIso(z)); S.qlFim = Math.max(deIso(a), deIso(z)); pintarQualificados(); };
@@ -670,7 +676,7 @@ function tNotas(el) {
   <p><b>Custo por lead</b>: investimento ÷ leads do Sigavi. <b>CPL Meta</b>: gasto Meta ÷ cadastros que o próprio Meta contou.</p>
   <p><b>Alertas</b>: Descarte acima do normal exige pelo menos 8 pontos acima do esperado e diferença que não pareça acaso. Escalar: com verba nos últimos 7 dias, R$ 1.000 ou mais no período, 8+ aproveitados, custo por aproveitado 25% abaixo da referência e descarte não pior que o esperado. Caro: R$ 2.000+ e custo 40% acima. Motivo concentrado: o dobro do resto do produto. No nível de anúncio, o mesmo anúncio é somado em todos os conjuntos e campanhas do produto e só entram alertas de custo (por aproveitado e por qualificado, este a partir de 2 qualificados). As sugestões são ponto de partida, não diagnóstico.</p>
   <p><b>Sem investimento (n/d)</b>: filtros por equipe, corretor, tipo, motivo ou plataforma, porque o gasto não existe nesses cortes.</p>
-  <p>Nenhum nome, telefone ou e-mail de lead é publicado neste painel. O número da FAC aparece só na lista de qualificados, na aba Safra.</p></div></div>`;
+  <p>Dados pessoais: FAC, nome, telefone e e-mail aparecem só na lista de qualificados, na aba Safra, dentro do arquivo cifrado. Nome, telefone e e-mail só entram quando a senha do painel é forte. Mensagens dos leads nunca são publicadas.</p></div></div>`;
 }
 
 /* ---------- gaveta de detalhe ---------- */
@@ -804,7 +810,7 @@ function eventos() {
 
 function iniciar(dados) {
   B = Date.parse(dados.base + 'T00:00:00Z');
-  D = dados.dims; TODAS = dados.leads; M = dados.meta; G = dados.google;
+  D = dados.dims; TODAS = dados.leads; M = dados.meta; G = dados.google; CONTATOS = dados.contatos || null;
   usarContagem();
   $('#contar').hidden = !TODAS.nova;
   const acha = (dim, nome) => D[dim].findIndex(v => v.toLowerCase() === nome.toLowerCase());
