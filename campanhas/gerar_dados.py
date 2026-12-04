@@ -3,9 +3,10 @@
 Gera os dados do dash de campanhas (lindenberg-consolidado/campanhas).
 
 Baixa a planilha Leadform Lindenberg (a mesma que alimenta o Looker) e grava um
-JSON compacto, SEM nenhum dado pessoal de lead (nome, telefone, e-mail,
-mensagem e número de FAC ficam de fora). O número da FAC só é usado aqui para
-marcar entradas repetidas (campo "nova") e a primeira de cada pessoa ("pri").
+JSON compacto, SEM nenhum dado pessoal de lead (nome, telefone, e-mail e
+mensagem ficam de fora). O número da FAC é usado aqui para marcar entradas
+repetidas (campo "nova") e a primeira de cada pessoa ("pri"), e só vai no
+arquivo (cifrado) para os leads qualificados, para a lista de conferência.
 
 Uso:
   python3 gerar_dados.py --saida dados_local.json          # baixa a planilha
@@ -78,6 +79,7 @@ def dia(v):
     return None
 
 
+QUALIFICADAS = {'Qualificado', 'Visita Agendada', 'Visita Realizada', 'Proposta', 'Venda'}
 JANELA_MIN = 60  # mesma FAC e produto até este intervalo é a mesma entrada (regra do Novos x Retorno)
 
 
@@ -304,7 +306,7 @@ def montar(caminho):
     formularios = ler_formularios(wb)
     atrib = {'formulario': 0, 'mudou': 0, 'anterior': 0}
     cab, col, it = ler(wb, 'Sigavi Relatório')
-    campos = ('d', 'emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'fl')
+    campos = ('d', 'emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'fl', 'fac')
     L = {n: [] for n in campos}
     entradas = {}  # FAC -> [(minuto, não é "Novo Lead", linha, produto)]; o Sigavi repete a FAC a cada retorno
     plataformas = {'ig': 'Instagram', 'fb': 'Facebook', 'an': 'Audience Network', 'site': 'Site'}
@@ -357,6 +359,8 @@ def montar(caminho):
         L['at'].append(D['at'](g(r, 'Atendimento') or '(sem atendimento)'))
         L['mo'].append(D['mo'](motivo or '(em aberto)'))
         L['gr'].append(D['gr'](GRUPOS.get(motivo, 'Outros') if motivo else '(em aberto)'))
+        qualificado = g(r, 'Situação Atendimento') in QUALIFICADAS
+        L['fac'].append(int(num(r[col['Fac']])) if qualificado else 0)
         L['fl'].append((1 if flag('Visita') else 0) | (2 if flag('Proposta') else 0) | (4 if flag('Venda') else 0))
 
     L['pri'], L['nova'] = [0] * len(L['d']), [0] * len(L['d'])

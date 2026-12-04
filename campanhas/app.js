@@ -36,7 +36,7 @@ const S = {
   f: Object.fromEntries(DIMS.map(d => [d[0], new Set()])),
   ordem: {}, abertos: new Set(), limite: {},
   nivel: 'cp', busca: '', minCamp: 1,
-  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo', parDias: 30, contar: 'pessoa', funil: 'acum',
+  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo', parDias: 30, contar: 'pessoa', funil: 'acum', qlPer: 'tudo', qlIni: null, qlFim: null, qlSit: '',
   linhas: 'cp', valor: 'pct', minDesc: 20, motivoTend: null,
 };
 const motCol = () => S.modo === 'grupo' ? 'gr' : 'mo';
@@ -604,7 +604,9 @@ function tSafra(el) {
   <div class="card"><h2>Custo por qualificado</h2><div class="sub">Investimento do mês ÷ qualificados daquela safra</div><div id="s2"></div></div></div>
   <div class="card"><h2>Qualificados por etapa</h2><div class="sub">Situação atual de cada safra. Meses recentes ainda evoluem. Proposta e venda contam uma vez por pessoa, então as etapas podem somar um pouco menos que o total de qualificados.</div><div id="s3"></div></div>
   <div class="card"><h2>Tabela de safra</h2><div class="sub">Usa os filtros de cima, menos o período. Cada mês é um número vivo: muda conforme o CRM anda.</div>
-  ${tabela('safra', [{ k: 'k', r: 'Mês', esq: true, cls: 'esq', s: x => x.k, h: x => x.nome }, n('leads', 'Leads'), n('sq', 'Qualificado'), n('ag', 'Visita agendada'), n('re', 'Visita realizada'), n('pr', 'Proposta'), n('ve', 'Venda'), n('qual', 'Total qualif.'), n('inv', 'Invest.', brl), n('cq', 'Custo por qualif.', brl), n('lq', 'Leads por qualif.', dec), n('cv', 'Custo por visita gerada', brl), n('lv', 'Leads por visita gerada', dec)], linhas, { ordem: { k: 'k', asc: false } })}</div>`;
+  ${tabela('safra', [{ k: 'k', r: 'Mês', esq: true, cls: 'esq', s: x => x.k, h: x => x.nome }, n('leads', 'Leads'), n('sq', 'Qualificado'), n('ag', 'Visita agendada'), n('re', 'Visita realizada'), n('pr', 'Proposta'), n('ve', 'Venda'), n('qual', 'Total qualif.'), n('inv', 'Invest.', brl), n('cq', 'Custo por qualif.', brl), n('lq', 'Leads por qualif.', dec), n('cv', 'Custo por visita gerada', brl), n('lv', 'Leads por visita gerada', dec)], linhas, { ordem: { k: 'k', asc: false } })}</div>
+  <div class="card" id="qlista"></div>`;
+  if (TODAS.fac) pintarQualificados(); else $('#qlista').innerHTML = '<div class="vazio">A lista aparece na próxima atualização dos dados.</div>';
   const rot = linhas.map(x => x.nome);
   barras($('#s1'), rot, [{ nome: 'Leads por qualificado', c: '#C8102E', v: linhas.map(x => x.lq || 0) }], { fmt: v => v ? Math.round(v) : '' });
   const r = regraInvest();
@@ -612,6 +614,47 @@ function tSafra(el) {
   else barras($('#s2'), rot, [{ nome: 'Custo por qualificado', c: '#8B0C1F', v: linhas.map(x => x.cq || 0) }], { fmt: v => v ? brlK(v) : '', fmtDica: brl });
   const s = (nome, k, c, claro) => ({ nome, c, claro, v: linhas.map(x => x[k]) });
   barras($('#s3'), rot, [s('Venda', 've', '#4a0510'), s('Proposta', 'pr', '#8B0C1F'), s('Visita realizada', 're', '#C8102E'), s('Visita agendada', 'ag', '#e8808f', true), s('Qualificado', 'sq', '#f6cdd3', true)], { h: 240 });
+}
+
+/* lista dos qualificados da safra, com período próprio (data de entrada do lead) */
+function pintarQualificados() {
+  const alvo = $('#qlista'); if (!alvo) return;
+  const meses = [...new Set(L.d.map(mesKey))].sort().reverse();
+  let ini = minLead, fim = maxLead;
+  if (S.qlPer === 'topo') [ini, fim] = [S.ini, S.fim];
+  else if (S.qlPer === 'datas') [ini, fim] = [S.qlIni ?? minLead, S.qlFim ?? maxLead];
+  else if (S.qlPer !== 'tudo') [ini, fim] = [mesIni(S.qlPer), mesFim(S.qlPer)];
+  const todos = leads(ini, fim).filter(i => idQual.has(L.st[i]));
+  const sits = QUALIF.map(n => D.st.indexOf(n)).filter(k => k >= 0);
+  const ids = S.qlSit === '' ? todos : todos.filter(i => L.st[i] === +S.qlSit);
+  const repetida = i => (L.st[i] === ID.proposta || L.st[i] === ID.venda) && !unica(i);
+  const linhas = ids.map(i => ({
+    data: L.d[i], fac: L.fac[i], emp: D.emp[L.emp[i]], sit: D.st[L.st[i]], rep: repetida(i), at: D.at[L.at[i]],
+    mot: L.mo[i] === ID.aberto.mo ? '' : D.mo[L.mo[i]], ca: D.ca[L.ca[i]], cp: D.cp[L.cp[i]], cj: D.cj[L.cj[i]], an: D.an[L.an[i]],
+    ti: D.ti[L.ti[i]], eq: D.eq[L.eq[i]], co: D.co[L.co[i]],
+  }));
+  const t = (k, r, cls = '') => ({ k, r, esq: true, cls: 'esq ' + cls, h: x => esc(x[k] || '-') });
+  const cols = [
+    { k: 'data', r: 'Entrada', h: x => br(x.data) },
+    { k: 'fac', r: 'FAC', h: x => x.fac || '-' },
+    t('emp', 'Empreendimento'),
+    { ...t('sit', 'Situação'), h: x => esc(x.sit) + (x.rep ? '<div class="mini">mesma FAC, já contada</div>' : '') },
+    { ...t('at', 'Atendimento'), h: x => esc(x.at) + (x.mot ? `<div class="mini">${esc(x.mot)}</div>` : '') },
+    t('ca', 'Canal'), t('cp', 'Campanha de origem', 'motivo'), t('cj', 'Conjunto', 'motivo'), t('an', 'Anúncio', 'motivo'),
+    t('ti', 'Tipo'), t('eq', 'Equipe'), t('co', 'Corretor'),
+  ];
+  const pessoas = new Set(ids.map(i => L.fac[i])).size;
+  const op = (v, r) => `<option value="${v}" ${String(S.qlPer) === v ? 'selected' : ''}>${r}</option>`;
+  alvo.innerHTML = `<h2>Leads qualificados considerados</h2>
+    <div class="sub">${int(ids.length)} entrada(s) de ${int(pessoas)} FAC(s), de ${br(ini)} a ${br(fim)}, pela data de entrada do lead. A situação é a atual no Sigavi. Os filtros de cima também valem.</div>
+    <div class="ctrl"><select id="qlPer">${op('tudo', 'Todo o histórico')}${op('topo', 'Período do topo')}${meses.map(k => op(k, mesNome(k))).join('')}${op('datas', 'Escolher datas')}</select>
+    ${S.qlPer === 'datas' ? `<input type="date" id="qlIni" value="${iso(ini)}"><span class="ate">até</span><input type="date" id="qlFim" value="${iso(fim)}">` : ''}
+    <select id="qlSit"><option value="">Todas as situações (${int(todos.length)})</option>${sits.map(k => `<option value="${k}" ${S.qlSit === String(k) ? 'selected' : ''}>${esc(D.st[k])} (${int(todos.filter(i => L.st[i] === k).length)})</option>`).join('')}</select></div>
+    ${tabela('qlista', cols, linhas, { ordem: { k: 'data', asc: false }, limite: 50 })}`;
+  $('#qlPer').onchange = e => { S.qlPer = e.target.value; if (S.qlPer === 'datas') { S.qlIni = ini; S.qlFim = fim; } pintarQualificados(); };
+  $('#qlSit').onchange = e => { S.qlSit = e.target.value; pintarQualificados(); };
+  const datas = () => { const a = $('#qlIni').value, z = $('#qlFim').value; if (!a || !z) return; S.qlIni = Math.min(deIso(a), deIso(z)); S.qlFim = Math.max(deIso(a), deIso(z)); pintarQualificados(); };
+  if ($('#qlIni')) { $('#qlIni').onchange = datas; $('#qlFim').onchange = datas; }
 }
 
 function tNotas(el) {
@@ -627,7 +670,7 @@ function tNotas(el) {
   <p><b>Custo por lead</b>: investimento ÷ leads do Sigavi. <b>CPL Meta</b>: gasto Meta ÷ cadastros que o próprio Meta contou.</p>
   <p><b>Alertas</b>: Descarte acima do normal exige pelo menos 8 pontos acima do esperado e diferença que não pareça acaso. Escalar: com verba nos últimos 7 dias, R$ 1.000 ou mais no período, 8+ aproveitados, custo por aproveitado 25% abaixo da referência e descarte não pior que o esperado. Caro: R$ 2.000+ e custo 40% acima. Motivo concentrado: o dobro do resto do produto. No nível de anúncio, o mesmo anúncio é somado em todos os conjuntos e campanhas do produto e só entram alertas de custo (por aproveitado e por qualificado, este a partir de 2 qualificados). As sugestões são ponto de partida, não diagnóstico.</p>
   <p><b>Sem investimento (n/d)</b>: filtros por equipe, corretor, tipo, motivo ou plataforma, porque o gasto não existe nesses cortes.</p>
-  <p>Nenhum nome, telefone ou e-mail de lead é publicado neste painel.</p></div></div>`;
+  <p>Nenhum nome, telefone ou e-mail de lead é publicado neste painel. O número da FAC aparece só na lista de qualificados, na aba Safra.</p></div></div>`;
 }
 
 /* ---------- gaveta de detalhe ---------- */
