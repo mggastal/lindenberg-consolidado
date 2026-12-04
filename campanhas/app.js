@@ -36,7 +36,7 @@ const S = {
   f: Object.fromEntries(DIMS.map(d => [d[0], new Set()])),
   ordem: {}, abertos: new Set(), limite: {},
   nivel: 'cp', busca: '', minCamp: 1,
-  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo', parDias: 30, contar: 'pessoa',
+  alNivel: 'cp', alTipo: 'todos', alMin: 15, qual: 'periodo', parDias: 30, contar: 'pessoa', funil: 'acum',
   linhas: 'cp', valor: 'pct', minDesc: 20, motivoTend: null,
 };
 const motCol = () => S.modo === 'grupo' ? 'gr' : 'mo';
@@ -274,9 +274,9 @@ function kpis() {
   return `<div class="kpis">
   ${kpi('Leads Sigavi', int(m.n), fp(pct(m.novos, m.n)) + ' novos', d(m.n, p?.n, 1))}
   ${kpi('Em atendimento', fp(pct(m.emAt, m.n)), int(m.emAt) + ' leads', d(pct(m.emAt, m.n), p && pct(p.emAt, p.n), 1, true))}
-  ${kpi('Qualificados', int(m.qual), fp(pct(m.qual, m.n)) + ' dos leads', d(m.qual, p?.qual, 1))}
+  ${kpi('Qualificados', int(m.qual), `${fp(pct(m.qual, m.n))} dos leads · ${int(m.soQual)} só "Qualificado"`, d(m.qual, p?.qual, 1))}
   <button class="kpi ir" data-aba="parados"><small>Em atendimento há +30 dias</small><b>${int(par.ids.length)}</b><i>${fp(pct(par.ids.length, par.base.length))} dos leads antigos · todo o histórico</i></button>
-  ${kpi('Visitas', int(m.visitas), int(m.venda) + ' venda(s)', d(m.visitas, p?.visitas, 1))}
+  ${kpi('Visitas', int(m.visitas), `${int(m.realiz + m.prop + m.venda)} realizadas ou além · ${int(m.agend)} agendadas · ${int(m.venda)} venda(s)`, d(m.visitas, p?.visitas, 1))}
   ${kpi('Investimento', aprox + brl(v.total), v.total == null ? '' : v.soMeta ? 'só Meta' : `Meta ${brlK(v.meta)} · Google ${aprox}${brlK(v.google)}`, d(v.total, q?.total, 0))}
   ${kpi('Custo por lead', aprox + brl(div(v.total, m.n)), 'investimento ÷ leads Sigavi', d(div(v.total, m.n), q && div(q.total, p.n), -1))}
   ${kpi('CPL Meta', brl(div(v.meta, v.ld)), v.ld == null ? '' : int(v.ld) + ' cadastros Meta', d(div(v.meta, v.ld), q && div(q.meta, q.ld), -1))}
@@ -295,9 +295,23 @@ function listaMotivos(m, op = {}) {
   }).join('')}</div>`;
 }
 
-function funil(m) {
-  const et = [['Leads', m.n], ['Em contato', m.contato], ['Qualificados', m.qual], ['Visitas', m.visitas], ['Propostas ou vendas', m.prop + m.venda], ['Vendas', m.venda]];
-  return `<div class="funil">${et.map(([r, v], i) => `<div><span>${r}</span><span><i style="width:${m.n ? v / m.n * 100 : 0}%;opacity:${1 - i * .11}"></i></span><span><b>${int(v)}</b> <span class="mini">${i ? fp(pct(v, m.n)) + ' dos leads' : ''}</span></span></div>`).join('')}</div>`;
+/* duas leituras do mesmo funil: acumulada (cada etapa contém as seguintes) e situação atual
+   (cada lead em um lugar só) */
+function funil(m, ids) {
+  const linhaF = (r, v, cor, op = 1) => `<div><span>${r}</span><span><i style="width:${m.n ? v / m.n * 100 : 0}%;opacity:${op}${cor ? ';background:' + cor : ''}"></i></span><span><b>${int(v)}</b> <span class="mini">${fp(pct(v, m.n))}</span></span></div>`;
+  if (S.funil === 'acum') {
+    const et = [['Leads', m.n], ['Qualificados', m.qual], ['Com visita (agendada ou além)', m.visitas], ['Visita realizada ou além', m.realiz + m.prop + m.venda], ['Proposta ou venda', m.prop + m.venda], ['Venda', m.venda]];
+    return `<div class="funil">${et.map(([r, v], i) => linhaF(r, v, '', 1 - i * .11)).join('')}</div>`;
+  }
+  const q = id => ids.filter(i => L.st[i] === id).length;
+  const abertos = new Map(); let desc = 0;
+  for (const i of ids) if (!idQual.has(L.st[i])) { if (descartado(i)) desc++; else abertos.set(L.st[i], (abertos.get(L.st[i]) || 0) + 1); }
+  const grupo = (t, v) => `<div class="fgrupo"><span>${t}</span><b>${int(v)}</b></div>`;
+  const nAb = [...abertos.values()].reduce((a, b) => a + b, 0);
+  return `<div class="funil">${linhaF('Leads', m.n)}
+    ${grupo('Descartados', desc)}${linhaF('Finalizados sem qualificar', desc, '#B9AEAC')}
+    ${grupo('Em aberto, sem qualificar', nAb)}${[...abertos].sort((a, b) => b[1] - a[1]).map(([k, v]) => linhaF(esc(D.st[k]), v, COR.atend)).join('')}
+    ${grupo('Qualificados, pela situação atual', m.qual)}${linhaF('Só "Qualificado"', m.soQual)}${linhaF('Visita agendada', q(ID.agendada))}${linhaF('Visita realizada', q(ID.realizada))}${linhaF('Proposta', m.prop)}${linhaF('Venda', m.venda)}</div>`;
 }
 
 /* grupos de leads e investimento por uma dimensão */
@@ -399,7 +413,8 @@ function tCampanhas(el) {
 function tGeral(el) {
   const ids = leads(S.ini, S.fim), m = agg(ids), b = baldes(S.ini, S.fim);
   el.innerHTML = kpis() + `<div class="grid3">
-    <div class="card"><h2>Funil</h2><div class="sub">Mesmas regras do Looker: qualificado = situação Qualificado, Visita, Proposta ou Venda.</div>${funil(m)}</div>
+    <div class="card"><h2>Funil</h2><div class="sub">${S.funil === 'acum' ? 'Cada etapa está dentro da anterior: não some as linhas. Qualificado inclui visita, proposta e venda.' : 'Cada lead aparece em uma situação só, a atual no Sigavi.'}</div>
+      <div class="ctrl"><div class="seg">${[['acum', 'Acumulado'], ['sit', 'Por situação']].map(([k, r]) => `<button data-funil="${k}" class="${S.funil === k ? 'on' : ''}">${r}</button>`).join('')}</div></div>${funil(m, ids)}</div>
     <div class="card"><h2>Motivos de descarte</h2><div class="sub">% sobre os ${int(m.desc)} leads descartados. Clique para filtrar.</div>${listaMotivos(m, { n: 10 })}</div>
     <div class="card"><h2>Leads por ${b.tipo}</h2><div class="sub">Pela data de entrada no Sigavi</div><div id="g1"></div></div>
     <div class="card"><h2>% ainda em atendimento por ${b.tipo}</h2><div class="sub">Safras recentes tendem a ter mais leads abertos</div><div id="g2"></div></div>
@@ -728,6 +743,7 @@ function eventos() {
     if ((t = q('[data-mais]'))) { const id = t.dataset.mais; S.limite[id] = (S.limite[id] || TAB[id].op.limite || 60) + 60; const w = t.closest('[data-tab]'); w.innerHTML = corpoTabela(id); return; }
     if ((t = q('[data-nivel]'))) { S.nivel = t.dataset.nivel; S.abertos.clear(); return desenhar(); }
     if ((t = q('[data-valor]'))) { S.valor = t.dataset.valor; return desenhar(); }
+    if ((t = q('[data-funil]'))) { S.funil = t.dataset.funil; return desenhar(); }
     if ((t = q('[data-pardias]'))) { S.parDias = +t.dataset.pardias; return desenhar(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#gaveta').hidden = true; fecharPop(); } });
