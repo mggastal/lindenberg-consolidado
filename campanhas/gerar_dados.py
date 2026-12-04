@@ -5,7 +5,7 @@ Gera os dados do dash de campanhas (lindenberg-consolidado/campanhas).
 Baixa a planilha Leadform Lindenberg (a mesma que alimenta o Looker) e grava um
 JSON compacto, SEM nenhum dado pessoal de lead (nome, telefone, e-mail,
 mensagem e número de FAC ficam de fora). O número da FAC só é usado aqui para
-marcar a primeira entrada de cada pessoa (campo "pri").
+marcar entradas repetidas (campo "nova") e a primeira de cada pessoa ("pri").
 
 Uso:
   python3 gerar_dados.py --saida dados_local.json          # baixa a planilha
@@ -76,6 +76,14 @@ def dia(v):
         except ValueError:
             pass
     return None
+
+
+JANELA_MIN = 60  # mesma FAC e produto até este intervalo é a mesma entrada (regra do Novos x Retorno)
+
+
+def minuto(d, hora):
+    m = re.search(r'(\d{1,2}):(\d\d)', hora)
+    return d.toordinal() * 1440 + (int(m[1]) * 60 + int(m[2]) if m else 0)
 
 
 def idx(d):
@@ -298,7 +306,7 @@ def montar(caminho):
     cab, col, it = ler(wb, 'Sigavi Relatório')
     campos = ('d', 'emp', 'mi', 'ca', 'cp', 'cj', 'an', 'pl', 'ti', 'eq', 'co', 'st', 'at', 'mo', 'gr', 'fl')
     L = {n: [] for n in campos}
-    entradas = {}  # FAC -> [(data, não é "Novo Lead", hora, linha)]; o Sigavi repete a FAC a cada retorno
+    entradas = {}  # FAC -> [(minuto, não é "Novo Lead", linha, produto)]; o Sigavi repete a FAC a cada retorno
     plataformas = {'ig': 'Instagram', 'fb': 'Facebook', 'an': 'Audience Network', 'site': 'Site'}
 
     def g(r, nome):
@@ -332,7 +340,7 @@ def montar(caminho):
                 atrib['anterior'] += 1
         motivo = g(r, 'Motivo Finalização')
         fac = g(r, 'Fac') or f'sem-fac-{len(L["d"])}'
-        entradas.setdefault(fac, []).append((d, g(r, 'Tipo') != 'Novo Lead', g(r, 'Hora Lead').zfill(8), len(L['d'])))
+        entradas.setdefault(fac, []).append((minuto(d, g(r, 'Hora Lead')), g(r, 'Tipo') != 'Novo Lead', len(L['d']), emp.upper()))
         flag = lambda n: g(r, n).upper() in ('VERDADEIRO', 'TRUE')
         L['d'].append(idx(d))
         L['emp'].append(D['emp'](PRODUTOS.get(emp.upper(), emp.title() or '(sem produto)')))
@@ -351,9 +359,15 @@ def montar(caminho):
         L['gr'].append(D['gr'](GRUPOS.get(motivo, 'Outros') if motivo else '(em aberto)'))
         L['fl'].append((1 if flag('Visita') else 0) | (2 if flag('Proposta') else 0) | (4 if flag('Venda') else 0))
 
-    L['pri'] = [0] * len(L['d'])
+    L['pri'], L['nova'] = [0] * len(L['d']), [0] * len(L['d'])
     for linhas in entradas.values():
-        L['pri'][min(linhas)[3]] = 1
+        linhas.sort()
+        L['pri'][linhas[0][2]] = 1
+        ultima = {}  # produto -> minuto da entrada anterior
+        for quando, _, i, produto in linhas:
+            if produto not in ultima or quando - ultima[produto] > JANELA_MIN:
+                L['nova'][i] = 1
+            ultima[produto] = quando
 
     # Campanhas da conta Lindenberg Vendas ("[LV]" no nome): o produto é aquele em que os leads
     # delas caem no CRM (é assim que Duarte Jota e Duarte Ibirapuera recebem o investimento).
@@ -409,7 +423,7 @@ def main():
     with open(a.saida, 'w', encoding='utf-8') as f:
         json.dump(dados, f, ensure_ascii=False, separators=(',', ':'))
     L, M, G = dados['leads'], dados['meta'], dados['google']
-    print(f"pessoas (FAC única) {sum(L['pri'])} em {len(L['d'])} entradas")
+    print(f"{len(L['d'])} linhas | {sum(L['nova'])} entradas sem repetição | {sum(L['pri'])} pessoas (FAC única)")
     ult = lambda s: (BASE + dt.timedelta(days=max(s))).strftime('%d/%m/%Y')
     print(f"leads {len(L['d'])} (até {ult(L['d'])}) | meta {len(M['d'])} linhas (até {ult(M['d'])}) | "
           f"google {'diário' if G['diario'] else 'mensal'} {len(G['d'])} linhas | "

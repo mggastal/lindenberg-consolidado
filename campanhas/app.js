@@ -45,11 +45,15 @@ const colDe = k => k === 'mo' ? motCol() : k;
 const dimNomes = k => D[colDe(k)];
 
 /* ---------- contagem ---------- */
-/* O Sigavi repete a mesma FAC a cada nova entrada da pessoa. Em "pessoa" vale só a primeira,
-   com a data, o produto e a campanha dela. */
+/* O Sigavi repete a mesma FAC a cada nova entrada. Sem repetidos: entradas da mesma FAC e
+   produto com até 1 hora entre elas viram uma (a primeira). Retornos depois disso contam, e a
+   qualificação conta junto, porque as duas campanhas trouxeram a pessoa. Proposta e venda são
+   uma só por FAC, na primeira entrada, e parado também. */
+const semRepetir = () => S.contar === 'pessoa' && !!TODAS.nova;
+const unica = i => !semRepetir() || !!L.pri[i];
 function usarContagem() {
-  if (S.contar !== 'pessoa' || !TODAS.pri) { L = TODAS; return; }
-  L = Object.fromEntries(Object.entries(TODAS).map(([k, v]) => [k, v.filter((_, i) => TODAS.pri[i])]));
+  if (!semRepetir()) { L = TODAS; return; }
+  L = Object.fromEntries(Object.entries(TODAS).map(([k, v]) => [k, v.filter((_, i) => TODAS.nova[i])]));
 }
 
 /* ---------- filtro de leads ---------- */
@@ -66,7 +70,7 @@ function leads(ini, fim, ignora) {
 }
 
 function agg(ids) {
-  const m = { n: ids.length, novos: 0, emAt: 0, fin: 0, contato: 0, tentando: 0, naoAt: 0, qual: 0, soQual: 0, agend: 0, realiz: 0, prop: 0, venda: 0, desc: 0, mot: new Map() };
+  const m = { n: ids.length, novos: 0, emAt: 0, fin: 0, contato: 0, tentando: 0, naoAt: 0, qual: 0, soQual: 0, visitas: 0, agend: 0, realiz: 0, prop: 0, venda: 0, desc: 0, mot: new Map() };
   const col = L[motCol()], aberto = ID.aberto[motCol()];
   for (const i of ids) {
     const st = L.st[i], at = L.at[i];
@@ -80,16 +84,16 @@ function agg(ids) {
     if (st === ID.qualificado) m.soQual++;
     if (st === ID.agendada) m.agend++;
     if (st === ID.realizada) m.realiz++;
-    if (st === ID.proposta) m.prop++;
-    if (st === ID.venda) m.venda++;
+    if (st === ID.agendada || st === ID.realizada || st === ID.proposta || st === ID.venda) m.visitas++;
+    if (st === ID.proposta && unica(i)) m.prop++;
+    if (st === ID.venda && unica(i)) m.venda++;
     if (col[i] !== aberto) { m.desc++; m.mot.set(col[i], (m.mot.get(col[i]) || 0) + 1); }
   }
-  m.visitas = m.agend + m.realiz + m.prop + m.venda;
   return m;
 }
 /* parado: atendimento ainda aberto, sem qualificação, e com mais de N dias na data da última listagem */
 function parados(dias) {
-  const base = leads(minLead, maxLead - dias - 1);
+  const base = leads(minLead, maxLead - dias - 1).filter(unica);
   return { base, ids: base.filter(i => L.at[i] !== ID.fin && !idQual.has(L.st[i])) };
 }
 
@@ -583,7 +587,7 @@ function tSafra(el) {
   const dec = v => v == null ? 'n/d' : nf1.format(v);
   el.innerHTML = `<div class="grid2"><div class="card"><h2>Leads para gerar um qualificado</h2><div class="sub">Por mês de entrada do lead. Quanto menor, melhor.</div><div id="s1"></div></div>
   <div class="card"><h2>Custo por qualificado</h2><div class="sub">Investimento do mês ÷ qualificados daquela safra</div><div id="s2"></div></div></div>
-  <div class="card"><h2>Qualificados por etapa</h2><div class="sub">Situação atual de cada safra. Meses recentes ainda evoluem.</div><div id="s3"></div></div>
+  <div class="card"><h2>Qualificados por etapa</h2><div class="sub">Situação atual de cada safra. Meses recentes ainda evoluem. Proposta e venda contam uma vez por pessoa, então as etapas podem somar um pouco menos que o total de qualificados.</div><div id="s3"></div></div>
   <div class="card"><h2>Tabela de safra</h2><div class="sub">Usa os filtros de cima, menos o período. Cada mês é um número vivo: muda conforme o CRM anda.</div>
   ${tabela('safra', [{ k: 'k', r: 'Mês', esq: true, cls: 'esq', s: x => x.k, h: x => x.nome }, n('leads', 'Leads'), n('sq', 'Qualificado'), n('ag', 'Visita agendada'), n('re', 'Visita realizada'), n('pr', 'Proposta'), n('ve', 'Venda'), n('qual', 'Total qualif.'), n('inv', 'Invest.', brl), n('cq', 'Custo por qualif.', brl), n('lq', 'Leads por qualif.', dec), n('cv', 'Custo por visita gerada', brl), n('lv', 'Leads por visita gerada', dec)], linhas, { ordem: { k: 'k', asc: false } })}</div>`;
   const rot = linhas.map(x => x.nome);
@@ -597,7 +601,7 @@ function tSafra(el) {
 
 function tNotas(el) {
   el.innerHTML = `<div class="card"><h2>Como ler este painel</h2><div class="notas">
-  <p><b>Uma vez por pessoa</b>: o Sigavi repete a mesma FAC a cada retorno. O padrão é contar cada FAC uma única vez, na primeira entrada dos últimos 12 meses, com a data, o produto e a campanha dela. Retornos posteriores não contam, inclusive os gerados por remarketing. "Todas as entradas" conta cada linha, como o Looker.</p>
+  <p><b>Sem repetidos</b> (padrão): o Sigavi repete a mesma FAC a cada entrada. Linhas da mesma FAC e do mesmo produto com até 1 hora de intervalo contam uma vez. Retornos depois disso contam como lead e levam junto a qualificação e a visita, porque cada campanha trouxe a pessoa. <b>Proposta e venda</b> contam uma única vez por FAC, na primeira entrada dos últimos 12 meses, e o mesmo vale para os <b>parados há +30 dias</b>. "Todas as entradas" conta cada linha, como o Looker.</p>
   <p><b>Leads Sigavi</b>: linhas da aba "Sigavi Relatório", pela data de entrada. Vai até ${br(maxLead)} e só anda quando a aba é atualizada.</p>
   <p><b>Campanha de cada lead</b>: o último formulário do Meta do mesmo empreendimento da FAC, preenchido por aquele e-mail nos 2 dias anteriores; se não houver, o último de qualquer empreendimento até a data da FAC. A coluna "Campanha no Meta" da planilha (e o Looker) usa o primeiro, de qualquer data, por isso os números por campanha podem diferir.</p>
   <p><b>Qualificado</b>: situação Qualificado, Visita Agendada, Visita Realizada, Proposta ou Venda (igual ao Looker). <b>Visitas</b>: as mesmas, sem "Qualificado".</p>
@@ -743,7 +747,7 @@ function iniciar(dados) {
   B = Date.parse(dados.base + 'T00:00:00Z');
   D = dados.dims; TODAS = dados.leads; M = dados.meta; G = dados.google;
   usarContagem();
-  $('#contar').hidden = !TODAS.pri;
+  $('#contar').hidden = !TODAS.nova;
   const acha = (dim, nome) => D[dim].findIndex(v => v.toLowerCase() === nome.toLowerCase());
   ID = { novo: acha('ti', 'Novo Lead'), emAt: acha('at', 'Em Atendimento'), fin: acha('at', 'Atendimento Finalizado'), contato: acha('st', 'Em Contato'), tentando: acha('st', 'Tentando Contato'), naoAt: acha('st', 'Não Atendido'), qualificado: acha('st', 'Qualificado'), agendada: acha('st', 'Visita Agendada'), realizada: acha('st', 'Visita Realizada'), proposta: acha('st', 'Proposta'), venda: acha('st', 'Venda'), aberto: { mo: acha('mo', '(em aberto)'), gr: acha('gr', '(em aberto)') } };
   idQual = new Set(QUALIF.map(n => acha('st', n)));
