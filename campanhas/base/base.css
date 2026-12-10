@@ -1,0 +1,17 @@
+.grande .rolagem{overflow:auto;max-height:74vh;border:1px solid var(--line);border-radius:8px}
+.grande table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+.grande th{position:sticky;top:0;z-index:2;white-space:nowrap;padding:9px 10px}
+.grande td{padding:7px 10px;vertical-align:top;text-align:left}
+.grande th{text-align:left}
+.grande .rolagem::-webkit-scrollbar{width:12px;height:14px}
+.grande .rolagem::-webkit-scrollbar-track{background:#F3EEEC}
+.grande .rolagem::-webkit-scrollbar-thumb{background:#B89CA1;border-radius:8px;border:3px solid #F3EEEC}
+.grande .mais{position:sticky;left:10px;margin:9px 0}
+.quebra{white-space:normal;overflow-wrap:anywhere;width:200px;font-size:12px;line-height:1.3}
+.pessoa{border:0;background:none;padding:0;text-align:left;font-weight:600;color:var(--red-dark);cursor:pointer;max-width:210px;white-space:normal;word-break:break-word}
+.pessoa:hover{text-decoration:underline}
+#busca{border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:min(420px,100%)}
+.ficha{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:12.5px;line-height:1.5}
+.ficha b{font-size:13px}
+.ficha.venda{border-left:4px solid var(--red)}
+.ficha div{color:var(--ink2);overflow-wrap:anywhere}

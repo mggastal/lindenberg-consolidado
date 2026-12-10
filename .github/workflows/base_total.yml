@@ -1,0 +1,65 @@
+name: Painel Base total
+
+# Separado do dash de campanhas: le a aba "base total" da planilha Leadform e
+# publica os dados cifrados na branch base-data (sempre um unico commit).
+# Se a aba nao existir, nada e publicado e o painel mantem o que ja tinha.
+on:
+  schedule:
+    - cron: '30 10 * * *'   # 07:30 de Brasilia
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'campanhas/base/gerar_base.py'
+      - 'campanhas/cripto.mjs'
+      - 'campanhas/chave.json'
+      - '.github/workflows/base_total.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: base-total
+  cancel-in-progress: true
+
+jobs:
+  dados:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Gerar e cifrar a base
+        run: |
+          test -f campanhas/chave.json || { echo "::notice::Sem chave.json."; exit 0; }
+          pip install --quiet openpyxl
+          mkdir -p "$RUNNER_TEMP/pub"
+          set +e
+          python campanhas/base/gerar_base.py --saida "$RUNNER_TEMP/base.json"
+          codigo=$?
+          set -e
+          [ $codigo -eq 3 ] && exit 0
+          [ $codigo -eq 0 ] || exit $codigo
+          node campanhas/cripto.mjs cifrar "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/pub/base.enc.json"
+          rm "$RUNNER_TEMP/base.json"
+
+      - name: Publicar na branch de dados
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          test -f "$RUNNER_TEMP/pub/base.enc.json" || exit 0
+          cd "$RUNNER_TEMP/pub"
+          git init -q -b base-data
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add base.enc.json
+          git commit -q -m "base: $(TZ='America/Sao_Paulo' date +'%d/%m/%Y %H:%M')"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" base-data

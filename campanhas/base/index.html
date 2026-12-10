@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Lindenberg · Base total</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../estilo.css">
+<link rel="stylesheet" href="base.css">
+</head>
+<body>
+<div id="porta" hidden>
+  <form id="fsenha">
+    <img src="../../logo-lindenberg.svg" alt="Lindenberg">
+    <h1>Base total</h1>
+    <p>Painel restrito. É a mesma senha do dash de campanhas.</p>
+    <input id="senha" type="password" autocomplete="current-password" placeholder="Senha" required>
+    <label><input type="checkbox" id="lembrar" checked> Lembrar neste computador</label>
+    <button>Entrar</button>
+    <div id="erro"></div>
+  </form>
+</div>
+<div id="carregando">Carregando a base…</div>
+<div id="app" hidden>
+  <header>
+    <img src="../../logo-lindenberg.svg" alt="Lindenberg">
+    <div class="tit"><b>Base total</b><span id="frescor"></span></div>
+    <div class="troca"><a href="../">Campanhas</a><a class="on">Base total</a></div>
+    <nav id="abas"></nav>
+    <button id="sair" hidden>Sair</button>
+  </header>
+  <div id="barra">
+    <div class="linha">
+      <select id="preset"></select>
+      <input type="date" id="ini"><span class="ate">até</span><input type="date" id="fim">
+      <div id="filtros"></div>
+    </div>
+    <div id="chips"></div>
+  </div>
+  <main id="tela"></main>
+</div>
+<div id="gaveta" hidden><div class="fundo"></div><aside></aside></div>
+<div id="pop" hidden></div>
+<div id="dica" hidden></div>
+<script src="base.js"></script>
+</body>
+</html>
